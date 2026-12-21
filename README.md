@@ -1,338 +1,145 @@
 # 🐶 Dogtale
 
-### Your Private, Local-First Android AI Automation Agent
+### Your private, local-first Android automation agent
 
-Dogtale is a personal Android automation agent designed to understand permitted device activity, build useful context, and help manage everyday communication.
+Dogtale is a personal Android agent that monitors explicitly permitted device events, builds local context, and aims to help manage everyday communication.
 
-It works in the background, processes information locally wherever possible, and can generate safe, context-aware responses to missed calls and messages.
+**Private project. Java. Android. Local-first. No cloud AI or backend planned.**
 
-**Dogtale is a private personal project — not a public-facing application or cloud-based assistant.**
+> Dogtale v1 is an event-detection foundation. It does not generate or send replies.
 
----
+## v1.0 scope
 
-## 🎯 Vision
+- [x] Java Android application skeleton
+- [x] Notification listener service declaration
+- [x] WhatsApp and WhatsApp Business notification filtering
+- [x] Local SQLite event storage
+- [x] Minimal permission onboarding screen
+- [ ] Device build and runtime verification
+- [ ] Notification event testing on a physical device
+- [ ] Missed-call detection
 
-Build a personal AI agent that understands relevant context from your phone and helps you handle everyday situations intelligently.
+The first milestone deliberately records events only. AI and automated messaging are out of scope until detection, privacy, and safety are verified.
 
-For example:
+## Current implementation
 
-- Detect when you miss a phone call.
-- Understand relevant context from permitted device activity.
-- Identify unanswered WhatsApp notifications.
-- Generate an appropriate response based on available context.
-- Help manage communication when you are busy or unavailable.
-- Automate repetitive tasks while keeping personal data private.
+| Area | Implementation |
+|---|---|
+| Language | Java 17 |
+| Android Gradle Plugin | 8.7.3 |
+| Compile SDK | 35 |
+| Minimum SDK | 26 (Android 8.0) |
+| Package | `com.dogtale.agent` |
+| Notification access | Android `NotificationListenerService` |
+| Local storage | SQLite via `SQLiteOpenHelper` |
+| Cloud/backend | None |
 
-The long-term goal is to make Dogtale a background companion that understands context rather than simply following predefined automation rules.
-
----
-
-## 🧠 Core Principles
-
-- **Local-first:** Process personal information on the device wherever possible.
-- **Privacy by design:** Avoid unnecessary collection, storage, and transmission of personal data.
-- **Java-based:** Android implementation using Java.
-- **Background-first:** No unnecessary frontend or user interface.
-- **Context-aware:** Use permitted device information to understand situations.
-- **Safe automation:** Never send uncertain, misleading, or inappropriate responses.
-- **Personal use:** Designed for one person's private Android device.
-
----
-
-## ⚙️ Planned Features
-
-### 1. Missed Call Detection
-- Detect missed incoming calls.
-- Identify the caller when permitted.
-- Maintain a local record of missed calls.
-- Generate context-aware responses.
-- Support regular phone calls and WhatsApp call notifications where Android exposes the necessary information.
-
-### 2. WhatsApp Notification Monitoring
-- Monitor WhatsApp notifications using Android's Notification Listener permission.
-- Identify incoming messages and unanswered notifications.
-- Extract notification content when available.
-- Maintain relevant conversation context locally.
-- Prepare safe responses.
-
-> WhatsApp does not provide unrestricted official access to personal-account messaging. Automated sending will depend on supported Android capabilities and applicable WhatsApp policies.
-
-### 3. Context Engine
-
-Dogtale will combine permitted information sources to understand the current situation.
-
-Potential context sources:
-
-- Recent notification activity.
-- Missed calls and communication history.
-- App usage information.
-- Current or recent location, with permission.
-- Calendar events, if enabled.
-- Explicitly provided information.
-- Other permitted device signals.
-
-Context will be time-sensitive, relevant, and stored locally.
-
-### 4. App Usage Monitoring
-- Track permitted app usage information.
-- Understand recent device activity.
-- Identify relevant context without accessing private app databases.
-- Use Android's UsageStatsManager with the required user-granted access.
-
-### 5. Local AI Engine
-- Run AI inference on-device wherever supported.
-- Generate natural-language responses.
-- Use context to improve response relevance.
-- Avoid cloud AI APIs and external inference services.
-
-The local model and inference runtime will be selected based on device compatibility and performance.
-
-### 6. Safety Engine
-Before any automated response, Dogtale should:
-
-- Check whether the response is supported by available context.
-- Avoid inventing facts.
-- Avoid sharing sensitive information.
-- Respect contact permissions and allowlists.
-- Apply confidence thresholds.
-- Prevent repetitive messages.
-- Enforce rate limits.
-- Avoid sending responses when context is insufficient.
-
-### 7. Automated Response Engine
-- Generate replies for missed calls and messages.
-- Apply safety checks before sending.
-- Support automatic replies only through permitted and reliable mechanisms.
-- Keep a local record of automated actions.
-- Allow automation to be disabled.
-
----
-
-## 🏗️ Architecture
-
-Dogtale follows a modular Android architecture.
+## Project structure
 
 ```text
 Dogtale/
-│
-├── app/
-│   └── src/
-│       └── main/
-│           ├── java/com/dogtale/agent/
-│           │
-│           │   ├── MainService.java
-│           │
-│           │   ├── listeners/
-│           │   │   ├── NotificationMonitor.java
-│           │   │   ├── CallMonitor.java
-│           │   │   └── AppUsageMonitor.java
-│           │
-│           │   ├── intelligence/
-│           │   │   ├── ContextEngine.java
-│           │   │   ├── AIEngine.java
-│           │   │   └── ReplyGenerator.java
-│           │
-│           │   ├── automation/
-│           │   │   ├── ReplyEngine.java
-│           │   │   └── SafetyEngine.java
-│           │
-│           │   └── storage/
-│           │       └── LocalDatabase.java
-│           │
-│           └── AndroidManifest.xml
-│
-└── README.md
+├── settings.gradle
+├── build.gradle
+├── gradle.properties
+└── app/
+    ├── build.gradle
+    └── src/main/
+        ├── AndroidManifest.xml
+        └── java/com/dogtale/agent/
+            ├── MainActivity.java
+            ├── listeners/
+            │   └── NotificationMonitor.java
+            └── storage/
+                └── LocalDatabase.java
 ```
 
-### Component Responsibilities
+## Build and run
 
-| Component | Responsibility |
-|---|---|
-| MainService | Coordinates background operations |
-| NotificationMonitor | Monitors permitted notifications |
-| CallMonitor | Detects call-related events |
-| AppUsageMonitor | Collects permitted app usage information |
-| ContextEngine | Combines available context |
-| AIEngine | Runs local AI inference |
-| ReplyGenerator | Generates response suggestions |
-| SafetyEngine | Validates responses and automation rules |
-| ReplyEngine | Handles permitted automated responses |
-| LocalDatabase | Stores local events and context |
+1. Clone the repository and open the project root in Android Studio.
+2. Use JDK 17 and install Android SDK Platform 35.
+3. Let Android Studio sync the Gradle project.
+4. Build and install the `app` configuration on an Android 8.0+ device.
+5. Open Dogtale and tap **Enable notification access**.
+6. Enable Dogtale in Android's Notification Access settings.
+7. Send a test WhatsApp message to the device and inspect Logcat using the tag `Dogtale`.
 
-The architecture may evolve as implementation progresses.
+This repository currently does not include a Gradle wrapper. Android Studio can import the Gradle project; alternatively, generate a wrapper locally with a compatible Gradle installation.
 
----
+## What v1 does
 
-## 🛠️ Technology Stack
+`NotificationMonitor` receives posted notifications and filters for these package IDs:
 
-| Technology | Purpose |
-|---|---|
-| Java | Primary programming language |
-| Android SDK | Android platform integration |
-| Android Services | Background event processing |
-| NotificationListenerService | Notification monitoring |
-| BroadcastReceiver | System event detection |
-| UsageStatsManager | App usage information |
-| SQLite / Room | Local data storage |
-| WorkManager | Deferrable background work |
-| On-device AI runtime | Local inference |
+- `com.whatsapp`
+- `com.whatsapp.w4b` (WhatsApp Business)
 
-No cloud backend is planned.
+When a notification contains usable title or text content, Dogtale stores the package name, title, message text, and notification timestamp in the app's private SQLite database.
 
----
+Logcat records only that a WhatsApp notification was detected; it does not print the message contents.
 
-## 🔐 Privacy and Permissions
+## Permissions and privacy
 
-Dogtale will only use information that Android makes available through permitted APIs and user-granted permissions.
+The user must explicitly enable Android Notification Access in system settings. Android controls which notifications and fields are exposed; some notification content may be unavailable or redacted.
 
-Potential permissions and access:
+Notification text can contain sensitive personal information. In this initial implementation it is stored in the app's private database without encryption. Use test data until an encryption and retention policy is implemented. Uninstalling the app or clearing its data removes the app-private database.
 
-- Notification access.
-- Phone state access, where required.
-- Contacts access, if enabled.
-- Location access, if enabled.
-- Usage access.
-- Internet access only if a future feature explicitly requires it.
+Dogtale does not access WhatsApp's private database, read full Google Search history, or bypass Android permission boundaries.
 
-Privacy commitments:
+## Architecture direction
 
-- Personal context stays on-device wherever possible.
-- No unnecessary analytics or tracking.
-- No hidden collection of personal information.
-- No cloud AI processing.
-- Sensitive information must not be included in automated replies without explicit authorization.
+Planned modules as the project grows:
 
-Dogtale cannot freely access private databases belonging to other applications or retrieve a user's complete Google Search history. It will use only supported, permitted information sources.
+- `listeners/`: permitted Android event sources
+- `intelligence/`: context assembly and on-device inference
+- `automation/`: policy checks and approved actions
+- `storage/`: local persistence
 
----
+Planned components include call-event detection, app-usage context, a context engine, a local AI runtime, reply generation, and a safety engine. These are not implemented yet.
 
-## 🛡️ Safety and Automation Rules
+## Safety principles
 
-Automation must be conservative.
+- Detection before automation.
+- No invented claims about location, activity, or availability.
+- No automatic replies when context is incomplete or uncertain.
+- Never expose OTPs, passwords, financial details, or sensitive personal data.
+- Apply contact allowlists, rate limits, duplicate prevention, and audit logging before enabling any response action.
+- The safety layer must be able to block the AI-generated response.
 
-Dogtale should:
+WhatsApp does not provide unrestricted official access to personal-account messaging. Any future response workflow must use a supported, permitted mechanism and be validated on-device. No unofficial bypass is assumed.
 
-1. Never invent a user's location, activity, or availability.
-2. Never claim something happened without supporting evidence.
-3. Avoid replying when the available context is insufficient.
-4. Never expose passwords, OTPs, financial details, or sensitive personal information.
-5. Respect user-defined contact restrictions.
-6. Prevent repeated or excessive automated replies.
-7. Keep a record of actions taken.
-8. Prefer not replying over sending a potentially misleading message.
+## Roadmap
 
-**The safety engine takes priority over the AI engine.**
+### v1 — Event detection
+- [x] Android project skeleton
+- [x] Notification listener
+- [x] WhatsApp notification filtering
+- [x] Local SQLite persistence
+- [ ] Build and test on a real device
+- [ ] Missed-call event detection
+- [ ] Event inspection and retention controls
 
----
+### v1.1 — Context foundation
+- [ ] App usage access, opt-in
+- [ ] Context aggregation and freshness
+- [ ] Local data retention controls
 
-## 🚧 Development Roadmap
+### v1.2 — Local intelligence
+- [ ] Select a compatible on-device model/runtime
+- [ ] Implement context-aware reply suggestions
+- [ ] Evaluate quality, latency, and battery use
 
-### Phase 1 — Project Initialization
-- [ ] Initialize Android project.
-- [ ] Configure Java.
-- [ ] Set up package structure.
-- [ ] Configure AndroidManifest.xml.
-- [ ] Establish minimum required permissions.
+### v2 — Carefully controlled automation
+- [ ] Safety policy engine
+- [ ] Contact allowlists and rate limits
+- [ ] Supported response-delivery evaluation
+- [ ] Explicit enable/disable controls and action history
 
-### Phase 2 — Background Event Detection
-- [ ] Implement notification listener.
-- [ ] Detect WhatsApp notifications.
-- [ ] Detect missed calls.
-- [ ] Implement basic event logging.
-- [ ] Store events locally.
+## Android platform notes
 
-### Phase 3 — Context Engine
-- [ ] Collect permitted app usage information.
-- [ ] Integrate location context.
-- [ ] Build context aggregation.
-- [ ] Add context freshness checks.
-- [ ] Implement local context storage.
+Android may restrict background execution, and device manufacturers may apply additional battery-management rules. Notification access is user-controlled and can be revoked at any time. Behavior must be tested on the target Android versions and devices.
 
-### Phase 4 — Local AI Integration
-- [ ] Evaluate compatible on-device models.
-- [ ] Integrate local inference runtime.
-- [ ] Implement AIEngine.
-- [ ] Implement ReplyGenerator.
-- [ ] Test response quality and latency.
+## Disclaimer
 
-### Phase 5 — Safety Engine
-- [ ] Implement confidence checks.
-- [ ] Add contact allowlists.
-- [ ] Add sensitive-information filtering.
-- [ ] Add rate limiting.
-- [ ] Add duplicate-response prevention.
-
-### Phase 6 — Automated Responses
-- [ ] Implement reply preparation.
-- [ ] Evaluate supported WhatsApp response mechanisms.
-- [ ] Implement permitted response delivery.
-- [ ] Add missed-call response workflows.
-- [ ] Record automated actions locally.
-
-### Phase 7 — Optimization
-- [ ] Optimize background execution.
-- [ ] Reduce battery consumption.
-- [ ] Improve local inference speed.
-- [ ] Test reboot and process recovery.
-- [ ] Improve reliability across Android devices.
-
----
-
-## 📍 Current Development Status
-
-**Current milestone: Dogtale v0.1 — Background Event Detection**
-
-| Feature | Status |
-|---|---|
-| Project initialization | ⬜ Not started |
-| Notification monitoring | ⬜ Not started |
-| Missed-call detection | ⬜ Not started |
-| Local event storage | ⬜ Not started |
-| Context engine | ⬜ Not started |
-| Local AI integration | ⬜ Not started |
-| Safety engine | ⬜ Not started |
-| Automated responses | ⬜ Not started |
-
-The first version will focus on detecting and recording events. Automated messaging will be introduced only after event detection, context handling, and safety checks are reliable.
-
----
-
-## 📱 Platform
-
-- Platform: Android
-- Language: Java
-- Architecture: Background-first
-- Processing: Local-first
-- Backend: None planned
-- Interface: Minimal; no dedicated frontend planned initially
-- Project type: Private personal automation tool
-
----
-
-## 🔮 Long-Term Vision
-
-Dogtale aims to become a personal device-level intelligence layer that understands relevant context and assists with everyday communication.
-
-Future possibilities include:
-
-- Context-aware communication management.
-- Intelligent missed-call handling.
-- Personal activity awareness.
-- Calendar-aware responses.
-- Smart notification management.
-- More advanced local automation.
-
-These features will be added gradually, with privacy, reliability, and user control as priorities.
-
----
-
-## ⚠️ Disclaimer
-
-Dogtale is an experimental personal project.
-
-Android permissions, background execution restrictions, device compatibility, and third-party application policies may limit certain functionality.
-
-All automated actions must use supported mechanisms and remain subject to user permissions and safety rules.
+Dogtale is an experimental personal project. It is not affiliated with or endorsed by WhatsApp. Features are subject to Android platform capabilities, user permissions, and third-party application policies.
 
 ---
 
