@@ -27,3 +27,20 @@ calls, messages and everyday communication.
 - [ ] Local AI integration
 - [ ] Safety engine
 - [ ] Automated responses
+
+Dogtale/
+└── app/src/main/java/com/lifeos/agent/
+    ├── MainService.java
+    ├── listeners/
+    │   ├── NotificationMonitor.java
+    │   ├── CallMonitor.java
+    │   └── AppUsageMonitor.java
+    ├── intelligence/
+    │   ├── ContextEngine.java
+    │   ├── AIEngine.java
+    │   └── ReplyGenerator.java
+    ├── automation/
+    │   ├── ReplyEngine.java
+    │   └── SafetyEngine.java
+    └── storage/
+        └── LocalDatabase.java
