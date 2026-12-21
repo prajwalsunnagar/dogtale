@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public final class LocalDatabase extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "dogtale.db";
-    private static final int DATABASE_VERSION = 1;
+    private static final int DATABASE_VERSION = 2;
     private static volatile LocalDatabase instance;
 
     public static LocalDatabase getInstance(Context context) {
@@ -27,7 +27,19 @@ public final class LocalDatabase extends SQLiteOpenHelper {
 
     @Override
     public void onCreate(SQLiteDatabase db) {
-        db.execSQL("CREATE TABLE notification_events (" +
+        createNotificationTable(db);
+        createMissedCallTable(db);
+    }
+
+    @Override
+    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 2) {
+            createMissedCallTable(db);
+        }
+    }
+
+    private void createNotificationTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS notification_events (" +
                 "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
                 "package_name TEXT NOT NULL, " +
                 "title TEXT, " +
@@ -35,9 +47,14 @@ public final class LocalDatabase extends SQLiteOpenHelper {
                 "posted_at INTEGER NOT NULL)");
     }
 
-    @Override
-    public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
-        // Add explicit migrations here when the schema changes.
+    private void createMissedCallTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS missed_call_events (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "call_log_id INTEGER NOT NULL UNIQUE, " +
+                "phone_number TEXT, " +
+                "caller_name TEXT, " +
+                "called_at INTEGER NOT NULL, " +
+                "duration_seconds INTEGER NOT NULL)");
     }
 
     public synchronized long saveNotification(
@@ -48,5 +65,18 @@ public final class LocalDatabase extends SQLiteOpenHelper {
         values.put("message", message);
         values.put("posted_at", postedAt);
         return getWritableDatabase().insert("notification_events", null, values);
+    }
+
+    public synchronized long saveMissedCall(
+            long callLogId, String phoneNumber, String callerName,
+            long calledAt, long durationSeconds) {
+        ContentValues values = new ContentValues();
+        values.put("call_log_id", callLogId);
+        values.put("phone_number", phoneNumber);
+        values.put("caller_name", callerName);
+        values.put("called_at", calledAt);
+        values.put("duration_seconds", durationSeconds);
+        return getWritableDatabase().insertWithOnConflict(
+                "missed_call_events", null, values, SQLiteDatabase.CONFLICT_IGNORE);
     }
 }
