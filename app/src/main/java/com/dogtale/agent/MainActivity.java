@@ -178,6 +178,7 @@ public class MainActivity extends Activity {
                 count++;
                 String eventType = event.getType().getLabel();
                 String source = event.getSource();
+                String sourcePackage = event.getSourcePackage();
                 String eventTitle = event.getTitle();
                 String details = event.getDetails();
                 long eventTime = event.getTimestamp();
@@ -193,9 +194,12 @@ public class MainActivity extends Activity {
                         && !details.equals(heading)) {
                     text.append("\n").append(details);
                 }
-                if ("Notification".equals(eventType)
-                        && source != null && !source.isEmpty()) {
-                    text.append("\n").append(source);
+                if (sourcePackage != null && !sourcePackage.isEmpty()) {
+                    text.append("\nSource: ").append(sourcePackage);
+                }
+                if (event.getContactIdentifier() != null
+                        && !event.getContactIdentifier().isEmpty()) {
+                    text.append("\nContact: ").append(event.getContactIdentifier());
                 }
 
                 eventView.setText(text.toString());
