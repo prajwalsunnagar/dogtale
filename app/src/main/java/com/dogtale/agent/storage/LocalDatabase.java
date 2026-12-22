@@ -59,12 +59,18 @@ public final class LocalDatabase extends SQLiteOpenHelper {
 
     public synchronized android.database.Cursor getRecentEvents(int limit) {
         String sql =
-                "SELECT event_type, source, title, details, event_time FROM (" +
-                "SELECT 'Notification' AS event_type, package_name AS source, " +
+                "SELECT event_type, event_id, source, source_package, contact_identifier, " +
+                "title, details, event_time FROM (" +
+                "SELECT 'Notification' AS event_type, " +
+                "'notification:' || id AS event_id, package_name AS source, " +
+                "package_name AS source_package, '' AS contact_identifier, " +
                 "COALESCE(title, '') AS title, COALESCE(message, '') AS details, " +
                 "posted_at AS event_time FROM notification_events " +
                 "UNION ALL " +
-                "SELECT 'Missed call' AS event_type, phone_number AS source, " +
+                "SELECT 'Missed call' AS event_type, " +
+                "'call:' || id AS event_id, phone_number AS source, " +
+                "'android.call_log' AS source_package, " +
+                "COALESCE(phone_number, '') AS contact_identifier, " +
                 "CASE WHEN caller_name IS NULL OR caller_name = '' " +
                 "THEN phone_number ELSE caller_name END AS title, " +
                 "'Missed call' AS details, called_at AS event_time " +
