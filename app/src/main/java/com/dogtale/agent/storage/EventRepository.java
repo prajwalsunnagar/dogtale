@@ -5,7 +5,7 @@ import android.database.Cursor;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Converts database rows into normalized Event objects. */
+/** Retrieves normalized events from local storage. */
 public final class EventRepository {
     private final LocalDatabase database;
 
@@ -17,12 +17,15 @@ public final class EventRepository {
         return readEvents(database.getRecentEvents(limit));
     }
 
-    /** Searches stored event text and source metadata using a case-insensitive SQLite LIKE query. */
     public List<Event> searchEvents(String query, int limit) {
-        if (query == null || query.trim().isEmpty()) {
-            return getRecentEvents(limit);
-        }
-        return readEvents(database.searchEvents(query.trim(), limit));
+        return retrieveEvents(query, null, limit);
+    }
+
+    /** Retrieves events using an optional text query and event-type filter. */
+    public List<Event> retrieveEvents(String query, Event.Type type, int limit) {
+        String typeLabel = type == null ? "" : type.getLabel();
+        return readEvents(database.searchEvents(
+                query == null ? "" : query.trim(), typeLabel, limit));
     }
 
     private List<Event> readEvents(Cursor cursor) {
