@@ -5,10 +5,7 @@ import android.database.Cursor;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Converts SQLite event rows into normalized Event objects.
- * UI and future retrieval/context code should use this instead of raw cursors.
- */
+/** Converts database rows into normalized Event objects. */
 public final class EventRepository {
     private final LocalDatabase database;
 
@@ -27,7 +24,10 @@ public final class EventRepository {
                         cursor.getString(1),
                         cursor.getString(2),
                         cursor.getString(3),
-                        cursor.getLong(4)));
+                        cursor.getString(4),
+                        cursor.getString(5),
+                        cursor.getString(6),
+                        cursor.getLong(7)));
             }
         }
         return events;
