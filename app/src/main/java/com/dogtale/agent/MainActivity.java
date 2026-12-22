@@ -14,6 +14,7 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.PeriodicWorkRequest;
@@ -71,6 +72,11 @@ public class MainActivity extends Activity {
         missedCallsButton.setOnClickListener(v -> requestMissedCallAccess());
         layout.addView(missedCallsButton);
 
+        Button seedButton = new Button(this);
+        seedButton.setText("Insert sample test events");
+        seedButton.setOnClickListener(v -> insertSampleEvents());
+        layout.addView(seedButton);
+
         LinearLayout searchRow = new LinearLayout(this);
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
         searchInput = new EditText(this);
@@ -124,6 +130,31 @@ public class MainActivity extends Activity {
         } else {
             searchEvents();
         }
+    }
+
+    // Temporary V1.3 test helper. Every inserted record is clearly marked as test data.
+    private void insertSampleEvents() {
+        LocalDatabase database = LocalDatabase.getInstance(this);
+        long now = System.currentTimeMillis();
+
+        database.saveNotification("com.whatsapp", "[TEST] Rahul",
+                "Rahul: Please send the project report tomorrow.", now - 60_000);
+        database.saveNotification("com.google.android.gm", "[TEST] Internship update",
+                "Your application status has been updated.", now - 120_000);
+        database.saveNotification("com.android.chrome", "[TEST] GitHub",
+                "Dogtale pull request and repository activity.", now - 180_000);
+        database.saveNotification("com.slack", "[TEST] Team meeting",
+                "Reminder: project demo at 3 PM.", now - 240_000);
+
+        // Negative IDs keep these sample rows distinct from real Android call-log IDs.
+        database.saveMissedCall(-now, "9876543210", "Rahul Sharma",
+                now - 300_000, 0);
+        database.saveMissedCall(-now - 1, "9123456780", "Unknown caller",
+                now - 360_000, 0);
+
+        refreshEvents();
+        Toast.makeText(this, "Inserted 4 test notifications and 2 test missed calls",
+                Toast.LENGTH_LONG).show();
     }
 
     private void searchEvents() {
