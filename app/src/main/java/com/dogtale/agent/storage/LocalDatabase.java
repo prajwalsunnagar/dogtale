@@ -89,9 +89,10 @@ public final class LocalDatabase extends SQLiteOpenHelper {
                 "OR source_package LIKE ?) AND (? IS NULL OR event_type = ?) " +
                 "ORDER BY event_time DESC LIMIT ?";
         String pattern = "%" + (query == null ? "" : query) + "%";
+        String typeFilter = eventType == null ? "" : eventType;
         return getReadableDatabase().rawQuery(sql, new String[]{
                 query == null ? "" : query, pattern, pattern, pattern, pattern,
-                eventType, eventType, String.valueOf(Math.max(1, limit))});
+                typeFilter, typeFilter, String.valueOf(Math.max(1, limit))});
     }
 
     public synchronized long saveNotification(
