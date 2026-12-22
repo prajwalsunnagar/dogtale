@@ -85,14 +85,46 @@ public final class LocalDatabase extends SQLiteOpenHelper {
                 "THEN phone_number ELSE caller_name END AS title, " +
                 "'Missed call' AS details, called_at AS event_time " +
                 "FROM missed_call_events" +
-                ") WHERE (? = '' OR title LIKE ? OR details LIKE ? OR source LIKE ? " +
-                "OR source_package LIKE ?) AND (? = '' OR event_type = ?) " +
+                ") WHERE (? = '' OR (" +
+                "(title LIKE ? OR details LIKE ? OR source LIKE ? OR source_package LIKE ?) " +
+                "AND (title LIKE ? OR details LIKE ? OR source LIKE ? OR source_package LIKE ?))) " +
+                "AND (? = '' OR event_type = ?) " +
                 "ORDER BY event_time DESC LIMIT ?";
-        String pattern = "%" + (query == null ? "" : query) + "%";
+
+        // Match every meaningful word, while allowing each word to appear in a
+        // different event field (for example, contact in title and topic in message).
+        String normalized = query == null ? "" : query.trim().replaceAll("\\s+", " ");
+        String[] terms = normalized.isEmpty() ? new String[0] : normalized.split(" ");
+        StringBuilder expandedSql = new StringBuilder(sql);
+        StringBuilder termConditions = new StringBuilder();
+        java.util.ArrayList<String> args = new java.util.ArrayList<>();
+        args.add(normalized);
+
+        // The base query has two term slots; add one OR-group per additional term.
+        if (terms.length > 0) {
+            for (int i = 0; i < terms.length; i++) {
+                if (i > 0) termConditions.append(" AND ");
+                termConditions.append("(title LIKE ? OR details LIKE ? OR source LIKE ? OR source_package LIKE ?)");
+                String pattern = "%" + terms[i] + "%";
+                for (int field = 0; field < 4; field++) args.add(pattern);
+            }
+        }
+
+        // Replace the fixed two-term predicate with the dynamically sized predicate.
+        int predicateStart = expandedSql.indexOf("(? = '' OR (");
+        int predicateEnd = expandedSql.indexOf(")) AND (? = ''", predicateStart);
+        if (predicateStart >= 0 && predicateEnd >= 0) {
+            String predicate = terms.length == 0 ? "(? = '')"
+                    : "(? = '' OR (" + termConditions + "))";
+            expandedSql.replace(predicateStart, predicateEnd + 2, predicate);
+        }
+
         String typeFilter = eventType == null ? "" : eventType;
-        return getReadableDatabase().rawQuery(sql, new String[]{
-                query == null ? "" : query, pattern, pattern, pattern, pattern,
-                typeFilter, typeFilter, String.valueOf(Math.max(1, limit))});
+        args.add(typeFilter);
+        args.add(typeFilter);
+        args.add(String.valueOf(Math.max(1, limit)));
+        return getReadableDatabase().rawQuery(
+                expandedSql.toString(), args.toArray(new String[0]));
     }
 
     public synchronized long saveNotification(
