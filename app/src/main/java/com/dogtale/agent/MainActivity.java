@@ -10,6 +10,7 @@ import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -27,6 +28,7 @@ import com.dogtale.agent.workers.MissedCallWorker;
 
 import java.text.DateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
@@ -34,10 +36,14 @@ public class MainActivity extends Activity {
     private static final String MISSED_CALL_WORK = "dogtale_missed_call_scan";
     private TextView statusView;
     private LinearLayout eventsContainer;
+    private EditText searchInput;
+    private EventRepository eventRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        eventRepository = new EventRepository(LocalDatabase.getInstance(this));
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
@@ -65,15 +71,32 @@ public class MainActivity extends Activity {
         missedCallsButton.setOnClickListener(v -> requestMissedCallAccess());
         layout.addView(missedCallsButton);
 
+        LinearLayout searchRow = new LinearLayout(this);
+        searchRow.setOrientation(LinearLayout.HORIZONTAL);
+        searchInput = new EditText(this);
+        searchInput.setSingleLine(true);
+        searchInput.setHint("Search events (name, app, message...)");
+        searchRow.addView(searchInput, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        Button searchButton = new Button(this);
+        searchButton.setText("Search");
+        searchButton.setOnClickListener(v -> searchEvents());
+        searchRow.addView(searchButton);
+        layout.addView(searchRow);
+
         Button refreshButton = new Button(this);
-        refreshButton.setText("Refresh event history");
-        refreshButton.setOnClickListener(v -> refreshEvents());
+        refreshButton.setText("Show all recent events");
+        refreshButton.setOnClickListener(v -> {
+            searchInput.setText("");
+            refreshEvents();
+        });
         layout.addView(refreshButton);
 
         TextView eventsTitle = new TextView(this);
-        eventsTitle.setText("Recent events");
+        eventsTitle.setText("Event history");
         eventsTitle.setTextSize(20);
-        eventsTitle.setPadding(0, 16, 0, 8);
+        eventsTitle.setPadding(0, 12, 0, 8);
         layout.addView(eventsTitle);
 
         ScrollView scrollView = new ScrollView(this);
@@ -96,7 +119,19 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refreshStatus();
-        refreshEvents();
+        if (searchInput == null || searchInput.getText().toString().trim().isEmpty()) {
+            refreshEvents();
+        } else {
+            searchEvents();
+        }
+    }
+
+    private void searchEvents() {
+        String query = searchInput.getText().toString().trim();
+        List<Event> events = eventRepository.searchEvents(query, 100);
+        displayEvents(events, query.isEmpty()
+                ? "No events captured yet."
+                : "No events found for \"" + query + "\".");
     }
 
     private void requestMissedCallAccess() {
@@ -167,55 +202,53 @@ public class MainActivity extends Activity {
     }
 
     private void refreshEvents() {
+        if (eventRepository == null) return;
+        displayEvents(eventRepository.getRecentEvents(100), "No events captured yet.");
+    }
+
+    private void displayEvents(List<Event> events, String emptyMessage) {
         if (eventsContainer == null) return;
         eventsContainer.removeAllViews();
 
-        java.util.List<Event> events =
-                new EventRepository(LocalDatabase.getInstance(this)).getRecentEvents(100);
-        int count = 0;
-
         for (Event event : events) {
-                count++;
-                String eventType = event.getType().getLabel();
-                String source = event.getSource();
-                String sourcePackage = event.getSourcePackage();
-                String eventTitle = event.getTitle();
-                String details = event.getDetails();
-                long eventTime = event.getTimestamp();
+            String eventType = event.getType().getLabel();
+            String eventTitle = event.getTitle();
+            String details = event.getDetails();
+            long eventTime = event.getTimestamp();
 
-                TextView eventView = new TextView(this);
-                String heading = eventTitle == null || eventTitle.trim().isEmpty()
-                        ? eventType : eventTitle;
-                StringBuilder text = new StringBuilder();
-                text.append(heading).append("\n");
-                text.append(eventType).append(" • ")
-                        .append(DateFormat.getDateTimeInstance().format(new Date(eventTime)));
-                if (details != null && !details.trim().isEmpty()
-                        && !details.equals(heading)) {
-                    text.append("\n").append(details);
-                }
-                if (sourcePackage != null && !sourcePackage.isEmpty()) {
-                    text.append("\nSource: ").append(sourcePackage);
-                }
-                if (event.getContactIdentifier() != null
-                        && !event.getContactIdentifier().isEmpty()) {
-                    text.append("\nContact: ").append(event.getContactIdentifier());
-                }
+            TextView eventView = new TextView(this);
+            String heading = eventTitle == null || eventTitle.trim().isEmpty()
+                    ? eventType : eventTitle;
+            StringBuilder text = new StringBuilder();
+            text.append(heading).append("\n");
+            text.append(eventType).append(" • ")
+                    .append(DateFormat.getDateTimeInstance().format(new Date(eventTime)));
+            if (details != null && !details.trim().isEmpty()
+                    && !details.equals(heading)) {
+                text.append("\n").append(details);
+            }
+            if (event.getSourcePackage() != null && !event.getSourcePackage().isEmpty()) {
+                text.append("\nSource: ").append(event.getSourcePackage());
+            }
+            if (event.getContactIdentifier() != null
+                    && !event.getContactIdentifier().isEmpty()) {
+                text.append("\nContact: ").append(event.getContactIdentifier());
+            }
 
-                eventView.setText(text.toString());
-                eventView.setTextSize(14);
-                eventView.setPadding(16, 14, 16, 14);
-                eventsContainer.addView(eventView);
+            eventView.setText(text.toString());
+            eventView.setTextSize(14);
+            eventView.setPadding(16, 14, 16, 14);
+            eventsContainer.addView(eventView);
 
-                View divider = new View(this);
-                divider.setBackgroundColor(0xFFE0E0E0);
-                eventsContainer.addView(divider, new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            View divider = new View(this);
+            divider.setBackgroundColor(0xFFE0E0E0);
+            eventsContainer.addView(divider, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, 1));
         }
 
-        if (count == 0) {
+        if (events.isEmpty()) {
             TextView empty = new TextView(this);
-            empty.setText("No events captured yet.");
+            empty.setText(emptyMessage);
             empty.setTextSize(14);
             empty.setPadding(8, 16, 8, 16);
             eventsContainer.addView(empty);
