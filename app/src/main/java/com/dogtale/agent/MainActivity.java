@@ -165,11 +165,14 @@ public class MainActivity extends Activity {
     }
 
     private void searchEvents() {
-        String query = searchInput.getText().toString().trim();
-        List<Event> events = eventRepository.searchEvents(query, 100);
-        displayEvents(events, query.isEmpty()
+        QueryInterpreter.ParsedQuery parsed =
+                QueryInterpreter.parse(searchInput.getText().toString());
+        List<Event> events = eventRepository.retrieveEvents(
+                parsed.getKeyword(), parsed.getType(), 100);
+        retrievalSummary.setText(parsed.getDescription());
+        displayEvents(events, parsed.getOriginal().isEmpty()
                 ? "No events captured yet."
-                : "No events found for \"" + query + "\".");
+                : "No matching events found.");
     }
 
     private void requestMissedCallAccess() {
