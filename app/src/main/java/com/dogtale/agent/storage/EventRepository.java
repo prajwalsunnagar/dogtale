@@ -14,20 +14,31 @@ public final class EventRepository {
     }
 
     public List<Event> getRecentEvents(int limit) {
-        List<Event> events = new ArrayList<>();
-        if (limit <= 0) return events;
+        return readEvents(database.getRecentEvents(limit));
+    }
 
-        try (Cursor cursor = database.getRecentEvents(limit)) {
-            while (cursor.moveToNext()) {
+    /** Searches stored event text and source metadata using a case-insensitive SQLite LIKE query. */
+    public List<Event> searchEvents(String query, int limit) {
+        if (query == null || query.trim().isEmpty()) {
+            return getRecentEvents(limit);
+        }
+        return readEvents(database.searchEvents(query.trim(), limit));
+    }
+
+    private List<Event> readEvents(Cursor cursor) {
+        List<Event> events = new ArrayList<>();
+        if (cursor == null) return events;
+        try (Cursor result = cursor) {
+            while (result.moveToNext()) {
                 events.add(new Event(
-                        Event.Type.fromStorageValue(cursor.getString(0)),
-                        cursor.getString(1),
-                        cursor.getString(2),
-                        cursor.getString(3),
-                        cursor.getString(4),
-                        cursor.getString(5),
-                        cursor.getString(6),
-                        cursor.getLong(7)));
+                        Event.Type.fromStorageValue(result.getString(0)),
+                        result.getString(1),
+                        result.getString(2),
+                        result.getString(3),
+                        result.getString(4),
+                        result.getString(5),
+                        result.getString(6),
+                        result.getLong(7)));
             }
         }
         return events;
