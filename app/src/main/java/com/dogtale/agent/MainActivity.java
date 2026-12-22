@@ -4,7 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.database.Cursor;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
@@ -21,6 +20,8 @@ import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
 import com.dogtale.agent.listeners.NotificationMonitor;
+import com.dogtale.agent.storage.Event;
+import com.dogtale.agent.storage.EventRepository;
 import com.dogtale.agent.storage.LocalDatabase;
 import com.dogtale.agent.workers.MissedCallWorker;
 
@@ -169,17 +170,17 @@ public class MainActivity extends Activity {
         if (eventsContainer == null) return;
         eventsContainer.removeAllViews();
 
-        Cursor cursor = LocalDatabase.getInstance(this).getRecentEvents(100);
+        java.util.List<Event> events =
+                new EventRepository(LocalDatabase.getInstance(this)).getRecentEvents(100);
         int count = 0;
 
-        try {
-            while (cursor.moveToNext()) {
+        for (Event event : events) {
                 count++;
-                String eventType = cursor.getString(0);
-                String source = cursor.getString(1);
-                String eventTitle = cursor.getString(2);
-                String details = cursor.getString(3);
-                long eventTime = cursor.getLong(4);
+                String eventType = event.getType().getLabel();
+                String source = event.getSource();
+                String eventTitle = event.getTitle();
+                String details = event.getDetails();
+                long eventTime = event.getTimestamp();
 
                 TextView eventView = new TextView(this);
                 String heading = eventTitle == null || eventTitle.trim().isEmpty()
@@ -206,9 +207,6 @@ public class MainActivity extends Activity {
                 divider.setBackgroundColor(0xFFE0E0E0);
                 eventsContainer.addView(divider, new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, 1));
-            }
-        } finally {
-            cursor.close();
         }
 
         if (count == 0) {
