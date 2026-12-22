@@ -57,6 +57,22 @@ public final class LocalDatabase extends SQLiteOpenHelper {
                 "duration_seconds INTEGER NOT NULL)");
     }
 
+    public synchronized android.database.Cursor getRecentEvents(int limit) {
+        String sql =
+                "SELECT event_type, source, title, details, event_time FROM (" +
+                "SELECT 'Notification' AS event_type, package_name AS source, " +
+                "COALESCE(title, '') AS title, COALESCE(message, '') AS details, " +
+                "posted_at AS event_time FROM notification_events " +
+                "UNION ALL " +
+                "SELECT 'Missed call' AS event_type, phone_number AS source, " +
+                "CASE WHEN caller_name IS NULL OR caller_name = '' " +
+                "THEN phone_number ELSE caller_name END AS title, " +
+                "'Missed call' AS details, called_at AS event_time " +
+                "FROM missed_call_events" +
+                ") ORDER BY event_time DESC LIMIT ?";
+        return getReadableDatabase().rawQuery(sql, new String[]{String.valueOf(limit)});
+    }
+
     public synchronized long saveNotification(
             String packageName, String title, String message, long postedAt) {
         ContentValues values = new ContentValues();
