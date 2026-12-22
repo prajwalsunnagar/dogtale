@@ -86,7 +86,7 @@ public final class LocalDatabase extends SQLiteOpenHelper {
                 "'Missed call' AS details, called_at AS event_time " +
                 "FROM missed_call_events" +
                 ") WHERE (? = '' OR title LIKE ? OR details LIKE ? OR source LIKE ? " +
-                "OR source_package LIKE ?) AND (? IS NULL OR event_type = ?) " +
+                "OR source_package LIKE ?) AND (? = '' OR event_type = ?) " +
                 "ORDER BY event_time DESC LIMIT ?";
         String pattern = "%" + (query == null ? "" : query) + "%";
         String typeFilter = eventType == null ? "" : eventType;
