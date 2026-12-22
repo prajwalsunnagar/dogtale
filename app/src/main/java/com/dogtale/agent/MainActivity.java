@@ -4,11 +4,14 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.work.ExistingPeriodicWorkPolicy;
@@ -17,14 +20,18 @@ import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
 import com.dogtale.agent.listeners.NotificationMonitor;
+import com.dogtale.agent.storage.LocalDatabase;
 import com.dogtale.agent.workers.MissedCallWorker;
 
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
     private static final int REQUEST_READ_CALL_LOG = 41;
     private static final String MISSED_CALL_WORK = "dogtale_missed_call_scan";
     private TextView statusView;
+    private LinearLayout eventsContainer;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -32,16 +39,17 @@ public class MainActivity extends Activity {
 
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(40, 48, 40, 40);
+        layout.setPadding(32, 32, 32, 24);
 
         TextView title = new TextView(this);
-        title.setText("Dogtale v1.0");
-        title.setTextSize(26);
+        title.setText("Dogtale");
+        title.setTextSize(28);
+        title.setPadding(0, 0, 0, 12);
         layout.addView(title);
 
         statusView = new TextView(this);
-        statusView.setTextSize(16);
-        statusView.setPadding(0, 24, 0, 24);
+        statusView.setTextSize(14);
+        statusView.setPadding(0, 0, 0, 16);
         layout.addView(statusView);
 
         Button notificationButton = new Button(this);
@@ -55,8 +63,28 @@ public class MainActivity extends Activity {
         missedCallsButton.setOnClickListener(v -> requestMissedCallAccess());
         layout.addView(missedCallsButton);
 
+        Button refreshButton = new Button(this);
+        refreshButton.setText("Refresh event history");
+        refreshButton.setOnClickListener(v -> refreshEvents());
+        layout.addView(refreshButton);
+
+        TextView eventsTitle = new TextView(this);
+        eventsTitle.setText("Recent events");
+        eventsTitle.setTextSize(20);
+        eventsTitle.setPadding(0, 16, 0, 8);
+        layout.addView(eventsTitle);
+
+        ScrollView scrollView = new ScrollView(this);
+        eventsContainer = new LinearLayout(this);
+        eventsContainer.setOrientation(LinearLayout.VERTICAL);
+        scrollView.addView(eventsContainer);
+        layout.addView(scrollView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
         setContentView(layout);
         refreshStatus();
+        refreshEvents();
+
         if (hasCallLogPermission()) {
             scheduleMissedCallDetection();
         }
@@ -66,6 +94,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refreshStatus();
+        refreshEvents();
     }
 
     private void requestMissedCallAccess() {
@@ -98,7 +127,6 @@ public class MainActivity extends Activity {
     }
 
     private void scheduleMissedCallDetection() {
-        // Start the baseline now so old call history is not imported as new events.
         getSharedPreferences("dogtale_call_scan", MODE_PRIVATE)
                 .edit()
                 .putLong("last_scan", getSharedPreferences(
@@ -126,14 +154,73 @@ public class MainActivity extends Activity {
         boolean callLogEnabled = hasCallLogPermission();
 
         String notificationStatus = notificationEnabled
-                ? "WhatsApp notification access: enabled"
-                : "WhatsApp notification access: not enabled";
+                ? "Notification access: enabled"
+                : "Notification access: not enabled";
 
         String callStatus = callLogEnabled
                 ? "Missed-call access: enabled (background checks about every 15 minutes)"
                 : "Missed-call access: not enabled";
 
         statusView.setText(notificationStatus + "\n" + callStatus);
+    }
+
+    private void refreshEvents() {
+        if (eventsContainer == null) return;
+        eventsContainer.removeAllViews();
+
+        Cursor cursor = LocalDatabase.getInstance(this).getRecentEvents(100);
+        int count = 0;
+
+        try {
+            while (cursor.moveToNext()) {
+                count++;
+                String eventType = cursor.getString(0);
+                String source = cursor.getString(1);
+                String eventTitle = cursor.getString(2);
+                String details = cursor.getString(3);
+                long eventTime = cursor.getLong(4);
+
+                TextView eventView = new TextView(this);
+                String heading = eventTitle == null || eventTitle.trim().isEmpty()
+                        ? eventType : eventTitle;
+                StringBuilder text = new StringBuilder();
+                text.append(heading).append("\n");
+                text.append(eventType).append(" • ")
+                        .append(DateFormat.getDateTimeInstance().format(new Date(eventTime)));
+                if (details != null && !details.trim().isEmpty()
+                        && !details.equals(heading)) {
+                    text.append("\n").append(details);
+                }
+                if ("Notification".equals(eventType)
+                        && source != null && !source.isEmpty()) {
+                    text.append("\n").append(source);
+                }
+
+                eventView.setText(text.toString());
+                eventView.setTextSize(14);
+                eventView.setPadding(16, 14, 16, 14);
+                eventsContainer.addView(eventView);
+
+                ViewGroup divider = new ViewGroup(this) {
+                    @Override
+                    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                    }
+                };
+                divider.setBackgroundColor(0xFFE0E0E0);
+                eventsContainer.addView(divider, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, 1));
+            }
+        } finally {
+            cursor.close();
+        }
+
+        if (count == 0) {
+            TextView empty = new TextView(this);
+            empty.setText("No events captured yet.");
+            empty.setTextSize(14);
+            empty.setPadding(8, 16, 8, 16);
+            eventsContainer.addView(empty);
+        }
     }
 
     private boolean isNotificationAccessEnabled() {
