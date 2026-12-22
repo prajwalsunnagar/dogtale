@@ -8,6 +8,7 @@ import android.database.Cursor;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -201,11 +202,7 @@ public class MainActivity extends Activity {
                 eventView.setPadding(16, 14, 16, 14);
                 eventsContainer.addView(eventView);
 
-                ViewGroup divider = new ViewGroup(this) {
-                    @Override
-                    protected void onLayout(boolean changed, int l, int t, int r, int b) {
-                    }
-                };
+                View divider = new View(this);
                 divider.setBackgroundColor(0xFFE0E0E0);
                 eventsContainer.addView(divider, new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, 1));
