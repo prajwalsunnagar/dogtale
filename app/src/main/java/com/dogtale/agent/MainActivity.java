@@ -24,6 +24,7 @@ import androidx.work.WorkManager;
 import com.dogtale.agent.listeners.NotificationMonitor;
 import com.dogtale.agent.storage.Event;
 import com.dogtale.agent.storage.EventRepository;
+import com.dogtale.agent.storage.ContextBuilder;
 import com.dogtale.agent.storage.LocalDatabase;
 import com.dogtale.agent.storage.QueryInterpreter;
 import com.dogtale.agent.workers.MissedCallWorker;
@@ -41,6 +42,7 @@ public class MainActivity extends Activity {
     private EditText searchInput;
     private EventRepository eventRepository;
     private TextView retrievalSummary;
+    private TextView contextPreview;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -112,6 +114,19 @@ public class MainActivity extends Activity {
         retrievalSummary.setPadding(0, 0, 0, 8);
         layout.addView(retrievalSummary);
 
+        TextView contextTitle = new TextView(this);
+        contextTitle.setText("Prepared context preview");
+        contextTitle.setTextSize(16);
+        contextTitle.setPadding(0, 4, 0, 2);
+        layout.addView(contextTitle);
+
+        contextPreview = new TextView(this);
+        contextPreview.setTextSize(12);
+        contextPreview.setPadding(8, 4, 8, 8);
+        contextPreview.setMaxLines(8);
+        contextPreview.setText("Search for events to prepare context.");
+        layout.addView(contextPreview);
+
         ScrollView scrollView = new ScrollView(this);
         eventsContainer = new LinearLayout(this);
         eventsContainer.setOrientation(LinearLayout.VERTICAL);
@@ -169,7 +184,8 @@ public class MainActivity extends Activity {
                 QueryInterpreter.parse(searchInput.getText().toString());
         List<Event> events = eventRepository.retrieveEvents(
                 parsed.getKeyword(), parsed.getType(), 100);
-        retrievalSummary.setText(parsed.getDescription());
+        retrievalSummary.setText(parsed.getDescription() + " • " + events.size() + " event(s) retrieved");
+        contextPreview.setText(ContextBuilder.build(events, 20, 6000));
         displayEvents(events, parsed.getOriginal().isEmpty()
                 ? "No events captured yet."
                 : "No matching events found.");
@@ -245,7 +261,11 @@ public class MainActivity extends Activity {
     private void refreshEvents() {
         if (eventRepository == null) return;
         if (retrievalSummary != null) retrievalSummary.setText("Showing recent events");
-        displayEvents(eventRepository.getRecentEvents(100), "No events captured yet.");
+        List<Event> events = eventRepository.getRecentEvents(100);
+        if (contextPreview != null) {
+            contextPreview.setText(ContextBuilder.build(events, 20, 6000));
+        }
+        displayEvents(events, "No events captured yet.");
     }
 
     private void displayEvents(List<Event> events, String emptyMessage) {
