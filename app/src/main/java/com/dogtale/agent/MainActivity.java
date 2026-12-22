@@ -25,6 +25,7 @@ import com.dogtale.agent.listeners.NotificationMonitor;
 import com.dogtale.agent.storage.Event;
 import com.dogtale.agent.storage.EventRepository;
 import com.dogtale.agent.storage.LocalDatabase;
+import com.dogtale.agent.storage.QueryInterpreter;
 import com.dogtale.agent.workers.MissedCallWorker;
 
 import java.text.DateFormat;
@@ -39,6 +40,7 @@ public class MainActivity extends Activity {
     private LinearLayout eventsContainer;
     private EditText searchInput;
     private EventRepository eventRepository;
+    private TextView retrievalSummary;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -102,8 +104,13 @@ public class MainActivity extends Activity {
         TextView eventsTitle = new TextView(this);
         eventsTitle.setText("Event history");
         eventsTitle.setTextSize(20);
-        eventsTitle.setPadding(0, 12, 0, 8);
+        eventsTitle.setPadding(0, 12, 0, 4);
         layout.addView(eventsTitle);
+
+        retrievalSummary = new TextView(this);
+        retrievalSummary.setTextSize(12);
+        retrievalSummary.setPadding(0, 0, 0, 8);
+        layout.addView(retrievalSummary);
 
         ScrollView scrollView = new ScrollView(this);
         eventsContainer = new LinearLayout(this);
@@ -234,6 +241,7 @@ public class MainActivity extends Activity {
 
     private void refreshEvents() {
         if (eventRepository == null) return;
+        if (retrievalSummary != null) retrievalSummary.setText("Showing recent events");
         displayEvents(eventRepository.getRecentEvents(100), "No events captured yet.");
     }
 
