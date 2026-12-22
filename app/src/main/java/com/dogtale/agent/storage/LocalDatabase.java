@@ -58,29 +58,16 @@ public final class LocalDatabase extends SQLiteOpenHelper {
     }
 
     public synchronized android.database.Cursor getRecentEvents(int limit) {
-        String sql =
-                "SELECT event_type, event_id, source, source_package, contact_identifier, " +
-                "title, details, event_time FROM (" +
-                "SELECT 'Notification' AS event_type, " +
-                "'notification:' || id AS event_id, package_name AS source, " +
-                "package_name AS source_package, '' AS contact_identifier, " +
-                "COALESCE(title, '') AS title, COALESCE(message, '') AS details, " +
-                "posted_at AS event_time FROM notification_events " +
-                "UNION ALL " +
-                "SELECT 'Missed call' AS event_type, " +
-                "'call:' || id AS event_id, phone_number AS source, " +
-                "'android.call_log' AS source_package, " +
-                "COALESCE(phone_number, '') AS contact_identifier, " +
-                "CASE WHEN caller_name IS NULL OR caller_name = '' " +
-                "THEN phone_number ELSE caller_name END AS title, " +
-                "'Missed call' AS details, called_at AS event_time " +
-                "FROM missed_call_events" +
-                ") ORDER BY event_time DESC LIMIT ?";
-        return getReadableDatabase().rawQuery(sql, new String[]{String.valueOf(limit)});
+        return queryEvents("", null, limit);
     }
 
-    /** Returns recent events whose text or source metadata matches the keyword. */
-    public synchronized android.database.Cursor searchEvents(String query, int limit) {
+    /** Search events, optionally restricting results to one event type. */
+    public synchronized android.database.Cursor searchEvents(
+            String query, String eventType, int limit) {
+        return queryEvents(query, eventType, limit);
+    }
+
+    private android.database.Cursor queryEvents(String query, String eventType, int limit) {
         String sql =
                 "SELECT event_type, event_id, source, source_package, contact_identifier, " +
                 "title, details, event_time FROM (" +
@@ -98,11 +85,13 @@ public final class LocalDatabase extends SQLiteOpenHelper {
                 "THEN phone_number ELSE caller_name END AS title, " +
                 "'Missed call' AS details, called_at AS event_time " +
                 "FROM missed_call_events" +
-                ") WHERE title LIKE ? OR details LIKE ? OR source LIKE ? " +
-                "OR source_package LIKE ? ORDER BY event_time DESC LIMIT ?";
-        String pattern = "%" + query + "%";
+                ") WHERE (? = '' OR title LIKE ? OR details LIKE ? OR source LIKE ? " +
+                "OR source_package LIKE ?) AND (? IS NULL OR event_type = ?) " +
+                "ORDER BY event_time DESC LIMIT ?";
+        String pattern = "%" + (query == null ? "" : query) + "%";
         return getReadableDatabase().rawQuery(sql, new String[]{
-                pattern, pattern, pattern, pattern, String.valueOf(Math.max(1, limit))});
+                query == null ? "" : query, pattern, pattern, pattern, pattern,
+                eventType, eventType, String.valueOf(Math.max(1, limit))});
     }
 
     public synchronized long saveNotification(
