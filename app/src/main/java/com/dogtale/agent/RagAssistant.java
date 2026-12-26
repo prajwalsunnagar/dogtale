@@ -46,6 +46,7 @@ public final class RagAssistant {
         long semanticSearchMs = 0L;
         long promptPreparationMs = 0L;
         long inferenceMs = 0L;
+        String nativeTiming = "Native timing unavailable";
         boolean modelWasLoaded = LlamaNative.isModelLoaded();
 
         report(progress, "Checking local Qwen model...");
@@ -112,6 +113,16 @@ public final class RagAssistant {
         long inferenceStart = System.nanoTime();
         String answer = LlamaNative.generate(prompt, 20);
         inferenceMs = elapsedMs(inferenceStart);
+        if (answer != null) {
+            int timingStart = answer.indexOf("[[DOGTALE_NATIVE_TIMING|");
+            if (timingStart >= 0) {
+                int timingEnd = answer.indexOf("]]", timingStart);
+                if (timingEnd > timingStart) {
+                    nativeTiming = answer.substring(timingStart + 2, timingEnd);
+                    answer = answer.substring(0, timingStart).trim();
+                }
+            }
+        }
         if (answer == null || answer.trim().isEmpty()) {
             answer = "Qwen returned an empty answer. Try a shorter question.";
         } else {
@@ -127,6 +138,7 @@ public final class RagAssistant {
                 + (retrieved.size() >= 6 ? "skipped (enough keyword matches)" : semanticSearchMs + " ms")
                 + "\nContext + prompt preparation: " + promptPreparationMs + " ms"
                 + "\nPrompt + generation: " + inferenceMs + " ms"
+                + "\n" + nativeTiming.replace("|", "\\n")
                 + "\nTotal RAG response: " + totalMs + " ms";
         return answer + performance;
     }
