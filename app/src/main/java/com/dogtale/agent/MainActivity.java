@@ -436,27 +436,40 @@ public class MainActivity extends Activity {
         modelStatusView.setText("Loading Qwen model and preparing local inference...");
         modelOutputView.setText("Running offline test...");
         searchExecutor.execute(() -> {
+            long totalStart = System.nanoTime();
+            long loadStart = totalStart;
+            long loadMs = 0L;
+            long inferenceMs = 0L;
+            boolean wasLoaded = LlamaNative.isModelLoaded();
             String result;
             try {
-                boolean loaded = LlamaNative.isModelLoaded() || LlamaNative.loadModel(modelFile.getAbsolutePath());
+                boolean loaded = wasLoaded || LlamaNative.loadModel(modelFile.getAbsolutePath());
+                loadMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStart);
                 if (!loaded) {
-                    result = "Could not load model. Check available device memory and Logcat.";
+                    result = "Could not load model. Check available device memory.";
                 } else {
                     String prompt = "<|im_start|>system\nYou are Dogtale, a concise personal assistant.\n<|im_end|>\n"
                             + "<|im_start|>user\nReply with exactly: Dogtale local AI is working.\n<|im_end|>\n"
                             + "<|im_start|>assistant\n";
+                    long inferenceStart = System.nanoTime();
                     result = LlamaNative.generate(prompt, 48);
+                    inferenceMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inferenceStart);
                 }
             } catch (Throwable error) {
                 result = "Local AI test failed: " + error.getClass().getSimpleName()
                         + " — " + error.getMessage();
+                loadMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - loadStart);
             }
+            long totalMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - totalStart);
             final String output = result;
+            final String report = "\n\nPERFORMANCE\nModel load: " + (wasLoaded ? "already loaded" : loadMs + " ms")
+                    + "\nPrompt + generation: " + inferenceMs + " ms"
+                    + "\nTotal test: " + totalMs + " ms";
             runOnUiThread(() -> {
                 modelStatusView.setText(LlamaNative.isModelLoaded()
                         ? "Qwen model loaded. Local inference available."
                         : "Qwen model is not loaded.");
-                modelOutputView.setText("AI test result:\n" + output);
+                modelOutputView.setText("AI test result:\n" + output + report);
             });
         });
     }
