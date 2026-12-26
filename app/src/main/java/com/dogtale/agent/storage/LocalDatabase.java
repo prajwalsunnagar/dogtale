@@ -176,6 +176,12 @@ public final class LocalDatabase extends SQLiteOpenHelper {
                 null, null, null, null, "updated_at DESC");
     }
 
+    public synchronized void clearTestNotifications() {
+        SQLiteDatabase writable = getWritableDatabase();
+        writable.delete("action_items", "notification_id IN (SELECT id FROM notification_events WHERE title LIKE '%[TEST]%')", null);
+        writable.delete("notification_events", "title LIKE '%[TEST]%'", null);
+    }
+
     public synchronized long saveNotification(
             String packageName, String title, String message, long postedAt) {
         ContentValues values = new ContentValues();
