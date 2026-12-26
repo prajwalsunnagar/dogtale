@@ -98,17 +98,37 @@ public final class MiniLmEmbedder implements Closeable {
     }
 
     public synchronized float[] embed(String text) throws Exception {
+        List<float[]> result = embedBatch(java.util.Collections.singletonList(text));
+        return result.get(0);
+    }
+
+    /** Embed several event records in one ONNX call to keep first-time indexing efficient. */
+    public synchronized List<float[]> embedBatch(List<String> texts) throws Exception {
         initialize();
-        int[] tokenIds = tokenizer.encode(text == null ? "" : text, MAX_TOKENS);
-        long[] ids = new long[tokenIds.length];
-        long[] mask = new long[tokenIds.length];
-        long[] typeIds = new long[tokenIds.length];
-        for (int i = 0; i < tokenIds.length; i++) {
-            ids[i] = tokenIds[i];
-            mask[i] = 1L;
+        if (texts == null || texts.isEmpty()) return new ArrayList<>();
+
+        List<int[]> encoded = new ArrayList<>();
+        int sequenceLength = 2;
+        for (String text : texts) {
+            int[] ids = tokenizer.encode(text == null ? "" : text, MAX_TOKENS);
+            encoded.add(ids);
+            sequenceLength = Math.max(sequenceLength, ids.length);
         }
 
-        long[] shape = new long[]{1L, tokenIds.length};
+        int batchSize = encoded.size();
+        long[] ids = new long[batchSize * sequenceLength];
+        long[] mask = new long[batchSize * sequenceLength];
+        long[] typeIds = new long[batchSize * sequenceLength];
+        for (int row = 0; row < batchSize; row++) {
+            int[] rowIds = encoded.get(row);
+            for (int column = 0; column < rowIds.length; column++) {
+                int offset = row * sequenceLength + column;
+                ids[offset] = rowIds[column];
+                mask[offset] = 1L;
+            }
+        }
+
+        long[] shape = new long[]{batchSize, sequenceLength};
         Map<String, OnnxTensor> inputs = new HashMap<>();
         try {
             inputs.put("input_ids", OnnxTensor.createTensor(
@@ -122,39 +142,50 @@ public final class MiniLmEmbedder implements Closeable {
 
             try (OrtSession.Result result = session.run(inputs)) {
                 Object output = result.get(0).getValue();
-                float[] embedding;
+                List<float[]> embeddings = new ArrayList<>();
                 if (output instanceof float[][][]) {
                     float[][][] batches = (float[][][]) output;
-                    embedding = meanPool(batches[0], tokenIds.length);
+                    for (int row = 0; row < batchSize; row++) {
+                        float[] embedding = meanPool(batches[row], mask, row * sequenceLength,
+                                sequenceLength);
+                        normalize(embedding);
+                        embeddings.add(embedding);
+                    }
                 } else if (output instanceof float[][]) {
                     float[][] batches = (float[][]) output;
-                    embedding = batches[0].clone();
+                    for (int row = 0; row < batchSize; row++) {
+                        float[] embedding = batches[row].clone();
+                        normalize(embedding);
+                        embeddings.add(embedding);
+                    }
                 } else {
                     throw new IllegalStateException(
                             "Unexpected embedding model output: " + output.getClass().getName());
                 }
-                if (embedding.length != EMBEDDING_SIZE) {
-                    throw new IllegalStateException(
-                            "Expected 384 embedding values, got " + embedding.length);
+                for (float[] embedding : embeddings) {
+                    if (embedding.length != EMBEDDING_SIZE) {
+                        throw new IllegalStateException(
+                                "Expected 384 embedding values, got " + embedding.length);
+                    }
                 }
-                normalize(embedding);
-                return embedding;
+                return embeddings;
             }
         } finally {
-            for (OnnxTensor tensor : inputs.values()) {
-                tensor.close();
-            }
+            for (OnnxTensor tensor : inputs.values()) tensor.close();
         }
     }
 
-    private static float[] meanPool(float[][] tokenVectors, int tokenCount) {
+    private static float[] meanPool(
+            float[][] tokenVectors, long[] attentionMask, int maskOffset, int sequenceLength) {
         float[] pooled = new float[EMBEDDING_SIZE];
-        int count = Math.min(tokenCount, tokenVectors.length);
-        for (int token = 0; token < count; token++) {
+        int count = 0;
+        for (int token = 0; token < Math.min(sequenceLength, tokenVectors.length); token++) {
+            if (attentionMask[maskOffset + token] == 0L) continue;
             float[] vector = tokenVectors[token];
             for (int dimension = 0; dimension < EMBEDDING_SIZE; dimension++) {
                 pooled[dimension] += vector[dimension];
             }
+            count++;
         }
         if (count > 0) {
             for (int dimension = 0; dimension < EMBEDDING_SIZE; dimension++) {
