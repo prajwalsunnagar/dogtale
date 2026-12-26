@@ -15,7 +15,7 @@ public final class LocalModelConfig {
     public static final String DOWNLOAD_URL =
             "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true";
     public static final long MIN_FILE_BYTES = 400_000_000L;
-    public static final int ANSWER_MAX_TOKENS = 48;
+    public static final int ANSWER_MAX_TOKENS = 12;
     public static final int TEST_MAX_TOKENS = 48;
 
     private LocalModelConfig() {
