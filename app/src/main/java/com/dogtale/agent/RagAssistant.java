@@ -128,7 +128,7 @@ public final class RagAssistant {
             for (Event event : retrieved) {
                 if (event.getType() != Event.Type.NOTIFICATION) continue;
                 String sender = event.getTitle() == null ? "" : event.getTitle().trim();
-                sender = sender.replaceFirst("(?i)^\\\\[TEST\\\\]\\\\s*", "").trim();
+                sender = sender.replaceFirst("(?i)^\\[TEST\\]\\s*", "").trim();
                 if (!sender.isEmpty() && !sender.equalsIgnoreCase("WhatsApp")) {
                     participants.add(sender);
                 }
