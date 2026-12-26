@@ -10,4 +10,8 @@ public final class LlamaNative {
     }
 
     public static native String getBackendInfo();
+    public static native boolean loadModel(String modelPath);
+    public static native boolean isModelLoaded();
+    public static native String generate(String prompt, int maxTokens);
+    public static native void unloadModel();
 }
