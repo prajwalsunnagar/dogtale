@@ -2,10 +2,15 @@ package com.dogtale.agent;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.DownloadManager;
 import android.content.Intent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.Environment;
 import android.provider.Settings;
+import android.net.Uri;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
@@ -15,6 +20,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.database.Cursor;
+import android.os.Build;
 
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.PeriodicWorkRequest;
@@ -45,6 +52,33 @@ public class MainActivity extends Activity {
     private static final int REQUEST_READ_CALL_LOG = 41;
     private static final String MISSED_CALL_WORK = "dogtale_missed_call_scan";
     private TextView statusView;
+    private TextView modelStatusView;
+    private TextView modelOutputView;
+    private long modelDownloadId = -1L;
+    private static final String MODEL_FILE = "qwen2.5-0.5b-instruct-q4_k_m.gguf";
+    private static final String MODEL_URL =
+            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true";
+    private final BroadcastReceiver modelDownloadReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (!DownloadManager.ACTION_DOWNLOAD_COMPLETE.equals(intent.getAction())) return;
+            long completedId = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L);
+            if (completedId != modelDownloadId) return;
+            DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+            DownloadManager.Query query = new DownloadManager.Query().setFilterById(completedId);
+            try (Cursor cursor = manager.query(query)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                        modelStatusView.setText("Qwen model downloaded. Tap RUN LOCAL AI TEST.");
+                    } else {
+                        int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                        modelStatusView.setText("Model download failed (code " + reason + "). Tap download to retry.");
+                    }
+                }
+            }
+        }
+    };
     private LinearLayout eventsContainer;
     private EditText searchInput;
     private EventRepository eventRepository;
@@ -71,8 +105,29 @@ public class MainActivity extends Activity {
 
         statusView = new TextView(this);
         statusView.setTextSize(14);
-        statusView.setPadding(0, 0, 0, 16);
+        statusView.setPadding(0, 0, 0, 8);
         layout.addView(statusView);
+
+        modelStatusView = new TextView(this);
+        modelStatusView.setTextSize(13);
+        modelStatusView.setPadding(0, 0, 0, 4);
+        layout.addView(modelStatusView);
+
+        Button downloadModelButton = new Button(this);
+        downloadModelButton.setText("DOWNLOAD QWEN MODEL (~491 MB)");
+        downloadModelButton.setOnClickListener(v -> downloadLocalModel());
+        layout.addView(downloadModelButton);
+
+        Button testModelButton = new Button(this);
+        testModelButton.setText("RUN LOCAL AI TEST");
+        testModelButton.setOnClickListener(v -> runLocalAiTest());
+        layout.addView(testModelButton);
+
+        modelOutputView = new TextView(this);
+        modelOutputView.setTextSize(13);
+        modelOutputView.setPadding(8, 4, 8, 12);
+        modelOutputView.setText("AI test output will appear here.");
+        layout.addView(modelOutputView);
 
         Button notificationButton = new Button(this);
         notificationButton.setText("Enable notification access");
@@ -144,6 +199,13 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
         setContentView(layout);
+        IntentFilter downloadFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(modelDownloadReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(modelDownloadReceiver, downloadFilter);
+        }
+        refreshModelStatus();
         refreshStatus();
         refreshEvents();
 
@@ -301,6 +363,77 @@ public class MainActivity extends Activity {
         WorkManager.getInstance(this).enqueue(immediateWork);
     }
 
+    private File getModelFile() {
+        File directory = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (directory == null) directory = getFilesDir();
+        if (!directory.exists()) directory.mkdirs();
+        return new File(directory, MODEL_FILE);
+    }
+
+    private void downloadLocalModel() {
+        File modelFile = getModelFile();
+        if (modelFile.exists() && modelFile.length() > 400_000_000L) {
+            refreshModelStatus();
+            Toast.makeText(this, "Qwen model is already downloaded", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(MODEL_URL));
+        request.setTitle("Dogtale Qwen AI model");
+        request.setDescription("Downloading the 491 MB model for offline AI");
+        request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        request.setAllowedOverMetered(true);
+        request.setAllowedOverRoaming(false);
+        request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, MODEL_FILE);
+        modelDownloadId = manager.enqueue(request);
+        modelStatusView.setText("Downloading Qwen model. Android will show download progress in notifications.");
+    }
+
+    private void refreshModelStatus() {
+        File modelFile = getModelFile();
+        if (modelFile.exists() && modelFile.length() > 400_000_000L) {
+            modelStatusView.setText(LlamaNative.isModelLoaded()
+                    ? "Qwen model downloaded and loaded."
+                    : "Qwen model downloaded. Tap RUN LOCAL AI TEST to load it.");
+        } else {
+            modelStatusView.setText("Qwen model not downloaded yet.");
+        }
+    }
+
+    private void runLocalAiTest() {
+        File modelFile = getModelFile();
+        if (!modelFile.exists() || modelFile.length() < 400_000_000L) {
+            Toast.makeText(this, "Download the Qwen model first", Toast.LENGTH_LONG).show();
+            return;
+        }
+        modelStatusView.setText("Loading Qwen model and preparing local inference...");
+        modelOutputView.setText("Running offline test...");
+        searchExecutor.execute(() -> {
+            String result;
+            try {
+                boolean loaded = LlamaNative.isModelLoaded() || LlamaNative.loadModel(modelFile.getAbsolutePath());
+                if (!loaded) {
+                    result = "Could not load model. Check available device memory and Logcat.";
+                } else {
+                    String prompt = "<|im_start|>system\nYou are Dogtale, a concise personal assistant.\n<|im_end|>\n"
+                            + "<|im_start|>user\nReply with exactly: Dogtale local AI is working.\n<|im_end|>\n"
+                            + "<|im_start|>assistant\n";
+                    result = LlamaNative.generate(prompt, 48);
+                }
+            } catch (Throwable error) {
+                result = "Local AI test failed: " + error.getClass().getSimpleName()
+                        + " — " + error.getMessage();
+            }
+            final String output = result;
+            runOnUiThread(() -> {
+                modelStatusView.setText(LlamaNative.isModelLoaded()
+                        ? "Qwen model loaded. Local inference available."
+                        : "Qwen model is not loaded.");
+                modelOutputView.setText("AI test result:\n" + output);
+            });
+        });
+    }
+
     private void refreshStatus() {
         boolean notificationEnabled = isNotificationAccessEnabled();
         boolean callLogEnabled = hasCallLogPermission();
@@ -323,6 +456,7 @@ public class MainActivity extends Activity {
         }
 
         statusView.setText(notificationStatus + "\n" + callStatus + "\n" + nativeStatus);
+        if (modelStatusView != null) refreshModelStatus();
     }
 
     private void refreshEvents() {
@@ -387,6 +521,10 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        try {
+            unregisterReceiver(modelDownloadReceiver);
+        } catch (IllegalArgumentException ignored) {
+        }
         searchExecutor.shutdown();
         super.onDestroy();
     }
