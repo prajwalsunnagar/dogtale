@@ -136,17 +136,17 @@ public final class RagAssistant {
                         DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())
                         .format(new Date(event.getTimestamp()));
                 matches.append("• ").append(title).append(": ").append(details)
-                        .append("\\n  Received: ").append(received).append("\\n");
+                        .append("\n  Received: ").append(received).append("\n");
                 shown++;
             }
             if (shown > 0) {
                 return matches.toString().trim()
-                        + "\\n\\n[Based on locally matched WhatsApp messages.]"
-                        + "\\n\\nPERFORMANCE\\nKeyword retrieval: " + keywordSearchMs
-                        + " ms\\nSearch keywords: " + retrievalQuery
-                        + "\\nSemantic retrieval: skipped (direct message search)"
-                        + "\\nAI inference: skipped (original messages returned)"
-                        + "\\nTotal response: " + elapsedMs(requestStart) + " ms";
+                        + "\n\n[Based on locally matched WhatsApp messages.]"
+                        + "\n\nPERFORMANCE\nKeyword retrieval: " + keywordSearchMs
+                        + " ms\nSearch keywords: " + retrievalQuery
+                        + "\nSemantic retrieval: skipped (direct message search)"
+                        + "\nAI inference: skipped (original messages returned)"
+                        + "\nTotal response: " + elapsedMs(requestStart) + " ms";
             }
         }
 
