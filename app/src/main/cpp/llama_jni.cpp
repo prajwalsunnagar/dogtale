@@ -204,7 +204,7 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
             std::chrono::steady_clock::now() - generationStart).count();
     DOGTALE_LOGI("generate: finished prompt_tokens=%d prompt_eval_ms=%lld generated_tokens=%d generation_ms=%lld native_total_ms=%lld",
                  (int) tokenCount, promptEvalMs, generatedTokens, tokenGenerationMs, nativeTotalMs);
-    output += "\\n[[DOGTALE_NATIVE_TIMING|prompt_eval_ms=" + std::to_string(promptEvalMs)
+    output += "\n[[DOGTALE_NATIVE_TIMING|prompt_eval_ms=" + std::to_string(promptEvalMs)
             + "|generation_ms=" + std::to_string(tokenGenerationMs)
             + "|prompt_tokens=" + std::to_string(tokenCount)
             + "|generated_tokens=" + std::to_string(generatedTokens) + "]]";
