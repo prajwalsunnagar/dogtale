@@ -459,7 +459,7 @@ public class MainActivity extends Activity {
 
     private void downloadLocalModel() {
         File modelFile = getModelFile();
-        if (modelFile.exists() && modelFile.length() > 400_000_000L) {
+        if (modelFile.exists() && modelFile.length() >= LocalModelConfig.MIN_FILE_BYTES) {
             refreshModelStatus();
             Toast.makeText(this, LocalModelConfig.DISPLAY_NAME + " is already downloaded", Toast.LENGTH_SHORT).show();
             return;
@@ -478,7 +478,7 @@ public class MainActivity extends Activity {
 
     private void refreshModelStatus() {
         File modelFile = getModelFile();
-        if (modelFile.exists() && modelFile.length() > 400_000_000L) {
+        if (modelFile.exists() && modelFile.length() >= LocalModelConfig.MIN_FILE_BYTES) {
             modelStatusView.setText(LlamaNative.isModelLoaded()
                     ? LocalModelConfig.DISPLAY_NAME + " downloaded and loaded."
                     : LocalModelConfig.DISPLAY_NAME + " downloaded. Run the local AI test to load it.");
@@ -512,7 +512,7 @@ public class MainActivity extends Activity {
                             "You are Dogtale, a concise personal assistant.",
                             "Reply with exactly: Dogtale local AI is working.");
                     long inferenceStart = System.nanoTime();
-                    result = LlamaNative.generate(prompt, 48);
+                    result = LlamaNative.generate(prompt, LocalModelConfig.TEST_MAX_TOKENS);
                     inferenceMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inferenceStart);
                 }
             } catch (Throwable error) {
