@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
         layout.addView(missedCallsButton);
 
         Button seedButton = new Button(this);
-        seedButton.setText("Insert sample test events");
+        seedButton.setText("INSERT 1,000 TEST MESSAGES");
         seedButton.setOnClickListener(v -> insertSampleEvents());
         layout.addView(seedButton);
 
@@ -252,28 +252,59 @@ public class MainActivity extends Activity {
         }
     }
 
-    // Temporary V1.3 test helper. Every inserted record is clearly marked as test data.
+    // Deterministic local stress dataset. Every generated record is clearly marked [TEST].
     private void insertSampleEvents() {
         LocalDatabase database = LocalDatabase.getInstance(this);
+        String[] names = {
+                "Rahul", "Priya", "Amit", "Sneha", "Arjun", "Neha", "Karan", "Ananya",
+                "Vikram", "Meera", "Rohan", "Isha", "Dev", "Pooja", "Sanjay", "Aisha",
+                "Kabir", "Nisha", "Aditya", "Kavya", "Manoj", "Diya", "Varun", "Tara",
+                "Riya", "Nikhil", "Sana", "Harsh", "Maya", "Ibrahim"
+        };
+        String[] messages = {
+                "Please send the project report tomorrow.",
+                "Can you call the client by Friday?",
+                "Please review the presentation today.",
+                "Don't forget to submit the expense form tomorrow.",
+                "Please prepare the meeting notes by Monday.",
+                "Can you share the latest design this evening?",
+                "Please confirm the venue for the team meeting.",
+                "Reminder: our project sync is on Tuesday.",
+                "Are you available for lunch next week?",
+                "The document has been updated. Please check it.",
+                "Thanks, I received the files.",
+                "Can we move our discussion to tomorrow?",
+                "Please upload the signed agreement by Wednesday.",
+                "Please pay the internet bill today.",
+                "Join the customer call at 3 PM.",
+                "The build is ready for testing.",
+                "Please book a cab for the airport tomorrow.",
+                "Could you email the revised proposal by Thursday?",
+                "Happy birthday! Hope you have a great day.",
+                "Please collect the parcel before 6 PM.",
+                "The meeting is cancelled. I will share a new time.",
+                "Please finish the dashboard update by Friday.",
+                "What time should we meet?",
+                "Please reply to the vendor before Monday.",
+                "FYI: the office will be closed on Sunday."
+        };
+
         long now = System.currentTimeMillis();
-
-        database.saveNotification("com.whatsapp", "[TEST] Rahul",
-                "Rahul: Please send the project report tomorrow.", now - 60_000);
-        database.saveNotification("com.google.android.gm", "[TEST] Internship update",
-                "Your application status has been updated.", now - 120_000);
-        database.saveNotification("com.android.chrome", "[TEST] GitHub",
-                "Dogtale pull request and repository activity.", now - 180_000);
-        database.saveNotification("com.slack", "[TEST] Team meeting",
-                "Reminder: project demo at 3 PM.", now - 240_000);
-
-        // Negative IDs keep these sample rows distinct from real Android call-log IDs.
-        database.saveMissedCall(-now, "9876543210", "Rahul Sharma",
-                now - 300_000, 0);
-        database.saveMissedCall(-now - 1, "9123456780", "Unknown caller",
-                now - 360_000, 0);
+        database.clearTestNotifications();
+        for (int i = 0; i < 1000; i++) {
+            String sender = names[i % names.length];
+            String message = messages[(i * 7 + i / names.length) % messages.length];
+            // Spread records across the last 45 days, with varied times of day.
+            long ageMinutes = ((long) i * 97L) % (45L * 24L * 60L);
+            long postedAt = now - ageMinutes * 60_000L;
+            String title = "[TEST] " + sender;
+            String body = sender + ": " + message;
+            database.saveNotification("com.whatsapp", title, body, postedAt);
+        }
 
         refreshEvents();
-        Toast.makeText(this, "Inserted 4 test notifications and 2 test missed calls",
+        Toast.makeText(this,
+                "Inserted 1,000 varied test messages from 30 senders across 45 days",
                 Toast.LENGTH_LONG).show();
     }
 
