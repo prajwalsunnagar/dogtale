@@ -10,6 +10,7 @@ import com.dogtale.agent.storage.Event;
 import com.dogtale.agent.storage.EventRepository;
 import com.dogtale.agent.storage.LocalDatabase;
 import com.dogtale.agent.storage.QueryInterpreter;
+import com.dogtale.agent.storage.ResultsEngine;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -107,79 +108,32 @@ public final class RagAssistant {
         List<Event> retrieved = new ArrayList<>();
         Set<String> ids = new HashSet<>();
 
-        // Fast SQLite text search first. Avoid running the embedding model when
-        // the local database already has enough direct matches.
+        // Parse once, retrieve local evidence, then execute a reusable deterministic
+        // operation when the question is a list/count/group/rank request.
         QueryInterpreter.ParsedQuery parsedQuery = QueryInterpreter.parse(question);
         String retrievalQuery = parsedQuery.getKeyword();
         if (retrievalQuery == null || retrievalQuery.trim().isEmpty()) {
             retrievalQuery = question.trim();
         }
         long keywordStart = System.nanoTime();
-        for (Event event : repository.retrieveEvents(retrievalQuery, parsedQuery.getType(), 100)) {
+        for (Event event : repository.retrieveEvents(retrievalQuery, parsedQuery.getType(), 500)) {
             if (ids.add(event.getEventId())) retrieved.add(event);
         }
         keywordSearchMs = elapsedMs(keywordStart);
 
-        // Participant questions need unique sender names, not generated prose.
-        // The topic is extracted by QueryInterpreter and matched directly in SQLite.
-        boolean participantListQuestion = lowerQuestion.matches(
-                "(?s).*\\bwho\\b.*\\b(talked|talk|mentioned|mention|discussed|discuss|said)\\b.*");
-        if (participantListQuestion && !retrieved.isEmpty()) {
-            Set<String> participants = new LinkedHashSet<>();
-            for (Event event : retrieved) {
-                if (event.getType() != Event.Type.NOTIFICATION) continue;
-                String sender = event.getTitle() == null ? "" : event.getTitle().trim();
-                sender = sender.replaceFirst("(?i)^\\[TEST\\]\\s*", "").trim();
-                if (!sender.isEmpty() && !sender.equalsIgnoreCase("WhatsApp")) {
-                    participants.add(sender);
-                }
-            }
-            if (!participants.isEmpty()) {
-                StringBuilder names = new StringBuilder();
-                for (String participant : participants) {
-                    if (names.length() > 0) names.append(", ");
-                    names.append(participant);
-                }
-                return names.toString()
-                        + "\\n\\n[Unique senders among locally matched messages: "
-                        + participants.size() + "]"
-                        + "\\n\\nPERFORMANCE\\nKeyword retrieval: " + keywordSearchMs
-                        + " ms\\nSearch keywords: " + retrievalQuery
-                        + "\\nSemantic retrieval: skipped (direct participant lookup)"
-                        + "\\nAI inference: skipped (senders grouped locally)"
-                        + "\\nTotal response: " + elapsedMs(requestStart) + " ms";
-            }
-        }
-
-        // Listing questions such as "what messages mention the meeting?" need
-        // matching source messages, not a generated summary. Return the indexed
-        // SQLite matches directly and avoid loading the local language model.
-        boolean directMessageList = lowerQuestion.matches(
-                "(?s).*\\b(messages?|notifications?)\\b.*\\b(mention|mentions|contain|contains|include|includes|about)\\b.*");
-        if (directMessageList && !retrieved.isEmpty()) {
-            StringBuilder matches = new StringBuilder();
-            int shown = 0;
-            for (Event event : retrieved) {
-                if (event.getType() != Event.Type.NOTIFICATION) continue;
-                if (shown >= 30) break;
-                String title = event.getTitle() == null ? "WhatsApp" : event.getTitle();
-                String details = event.getDetails() == null ? "" : event.getDetails();
-                String received = DateFormat.getDateTimeInstance(
-                        DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())
-                        .format(new Date(event.getTimestamp()));
-                matches.append("• ").append(title).append(": ").append(details)
-                        .append("\n  Received: ").append(received).append("\n");
-                shown++;
-            }
-            if (shown > 0) {
-                return matches.toString().trim()
-                        + "\n\n[Based on locally matched WhatsApp messages.]"
-                        + "\n\nPERFORMANCE\nKeyword retrieval: " + keywordSearchMs
-                        + " ms\nSearch keywords: " + retrievalQuery
-                        + "\nSemantic retrieval: skipped (direct message search)"
-                        + "\nAI inference: skipped (original messages returned)"
-                        + "\nTotal response: " + elapsedMs(requestStart) + " ms";
-            }
+        ResultsEngine.Result deterministicResult = ResultsEngine.execute(retrieved, parsedQuery);
+        if (deterministicResult != null) {
+            long totalMs = elapsedMs(requestStart);
+            return deterministicResult.getText()
+                    + "\\n\\n[Based on " + deterministicResult.getMatchedRecords()
+                    + " locally matched event(s).]"
+                    + "\\n\\nPERFORMANCE"
+                    + "\\nQuery intent: " + parsedQuery.getIntent().name()
+                    + "\\nKeyword retrieval: " + keywordSearchMs + " ms"
+                    + "\\nSearch keywords: " + retrievalQuery
+                    + "\\nSemantic retrieval: skipped (deterministic local query)"
+                    + "\\nAI inference: skipped (SQLite results operation)"
+                    + "\\nTotal response: " + totalMs + " ms";
         }
 
         // Semantic retrieval is the fallback for differently worded questions.
