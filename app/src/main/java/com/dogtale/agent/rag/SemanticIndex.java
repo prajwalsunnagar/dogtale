@@ -73,9 +73,11 @@ public final class SemanticIndex {
             if (!indexedIds.contains(event.getEventId())) pending.add(event);
         }
         final int batchSize = 16;
-        for (int start = 0; start < pending.size(); start += batchSize) {
-            int end = Math.min(start + batchSize, pending.size());
-            List<Event> batchEvents = pending.subList(start, end);
+        // Keep an individual question responsive. Remaining events are indexed
+        // in small batches on later semantic searches instead of blocking one query.
+        int end = Math.min(batchSize, pending.size());
+        if (end > 0) {
+            List<Event> batchEvents = pending.subList(0, end);
             List<String> batchText = new ArrayList<>();
             for (Event event : batchEvents) batchText.add(buildEventText(event));
             List<float[]> vectors = embedder.embedBatch(batchText);
