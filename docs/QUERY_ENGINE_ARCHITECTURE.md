@@ -1,6 +1,6 @@
 # Dogtale Query Engine Architecture
 
-**Status:** Proposed implementation direction  
+**Status:** Phase 1–3 initial implementation underway  
 **Target branch:** `whatsapp-manager-baseline`  
 **Scope:** WhatsApp Manager's local question-answering pipeline
 
@@ -217,13 +217,13 @@ Initial acceptance targets:
 
 ## 11. Current implementation status and known gaps
 
-The branch already contains early specialised paths for:
-- Extracted action-item lookup.
-- Direct sender request lookup.
-- Matching-message listing.
-- Unique participant listing.
+Implemented on `whatsapp-manager-baseline`:
+- `QueryInterpreter` now produces reusable intent types for message lists, sender lists, message counts, unique-sender counts, sender rankings, and person-filtered message lists.
+- `ResultsEngine` centralises deterministic list/count/distinct/group/rank formatting over locally retrieved events.
+- `RagAssistant` routes those intents through the shared engine and skips semantic retrieval and Qwen for them.
+- Existing extracted action-item lookup and direct "what did <person> ask me to do" lookup remain separate fast paths.
 
-These are useful working slices, but they are not yet a complete query engine. The current parser mainly strips stopwords into a keyword string, and intent detection still lives in `RagAssistant`. The participant and message-list paths should be migrated into the shared intent/results architecture rather than multiplied.
+This is an initial deterministic query engine, not complete natural-language understanding. It currently uses rule-based phrase signals and keyword retrieval; date-range parsing, stronger ambiguity/confidence handling, automated regression tests, and summary intents remain future work.
 
 **Important:** The current participant path depends on the notification title representing the sender and on keyword retrieval finding the topic. Validate this against real notification shapes, not only synthetic test data.
 
