@@ -451,10 +451,7 @@ public class MainActivity extends Activity {
     }
 
     private File getModelFile() {
-        File directory = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
-        if (directory == null) directory = getFilesDir();
-        if (!directory.exists()) directory.mkdirs();
-        return new File(directory, LocalModelConfig.FILE_NAME);
+        return LocalModelConfig.getModelFile(this);
     }
 
     private void downloadLocalModel() {
