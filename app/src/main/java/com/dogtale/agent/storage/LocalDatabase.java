@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public final class LocalDatabase extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "dogtale.db";
-    private static final int DATABASE_VERSION = 2;
+    private static final int DATABASE_VERSION = 3;
     private static volatile LocalDatabase instance;
 
     public static LocalDatabase getInstance(Context context) {
@@ -29,12 +29,16 @@ public final class LocalDatabase extends SQLiteOpenHelper {
     public void onCreate(SQLiteDatabase db) {
         createNotificationTable(db);
         createMissedCallTable(db);
+        createEmbeddingTable(db);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         if (oldVersion < 2) {
             createMissedCallTable(db);
+        }
+        if (oldVersion < 3) {
+            createEmbeddingTable(db);
         }
     }
 
@@ -125,6 +129,32 @@ public final class LocalDatabase extends SQLiteOpenHelper {
         args.add(String.valueOf(Math.max(1, limit)));
         return getReadableDatabase().rawQuery(
                 expandedSql.toString(), args.toArray(new String[0]));
+    }
+
+
+    private void createEmbeddingTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS event_embeddings (" +
+                "event_id TEXT PRIMARY KEY NOT NULL, " +
+                "embedding BLOB NOT NULL, " +
+                "updated_at INTEGER NOT NULL)");
+    }
+
+    /** Store one normalized 384-value sentence embedding for an event. */
+    public synchronized void saveEventEmbedding(String eventId, byte[] embedding) {
+        ContentValues values = new ContentValues();
+        values.put("event_id", eventId);
+        values.put("embedding", embedding);
+        values.put("updated_at", System.currentTimeMillis());
+        getWritableDatabase().insertWithOnConflict(
+                "event_embeddings", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+    }
+
+    /** Read locally stored vectors for semantic similarity retrieval. */
+    public synchronized android.database.Cursor getEventEmbeddings() {
+        return getReadableDatabase().query(
+                "event_embeddings",
+                new String[]{"event_id", "embedding"},
+                null, null, null, null, "updated_at DESC");
     }
 
     public synchronized long saveNotification(
