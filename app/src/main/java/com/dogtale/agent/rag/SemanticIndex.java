@@ -65,11 +65,22 @@ public final class SemanticIndex {
             }
         }
 
-        // Index only records that do not already have a stored vector.
+        // Batch new records so the first index does not invoke the model once per event.
+        List<Event> pending = new ArrayList<>();
         for (Event event : events) {
-            if (indexedIds.contains(event.getEventId())) continue;
-            float[] vector = embedder.embed(buildEventText(event));
-            database.saveEventEmbedding(event.getEventId(), toBytes(vector));
+            if (!indexedIds.contains(event.getEventId())) pending.add(event);
+        }
+        final int batchSize = 16;
+        for (int start = 0; start < pending.size(); start += batchSize) {
+            int end = Math.min(start + batchSize, pending.size());
+            List<Event> batchEvents = pending.subList(start, end);
+            List<String> batchText = new ArrayList<>();
+            for (Event event : batchEvents) batchText.add(buildEventText(event));
+            List<float[]> vectors = embedder.embedBatch(batchText);
+            for (int i = 0; i < batchEvents.size(); i++) {
+                database.saveEventEmbedding(
+                        batchEvents.get(i).getEventId(), toBytes(vectors.get(i)));
+            }
         }
 
         float[] queryVector = embedder.embed(query);
