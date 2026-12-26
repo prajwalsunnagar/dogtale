@@ -1,6 +1,6 @@
 package com.dogtale.agent;
 
-import android.content.Context;
+import android.content.Context;\nimport android.database.Cursor;
 
 import com.dogtale.agent.llm.LlamaNative;
 import com.dogtale.agent.rag.SemanticIndex;
@@ -46,7 +46,7 @@ public final class RagAssistant {
             return "Please enter a question.";
         }
 
-        final long requestStart = System.nanoTime();
+        final long requestStart = System.nanoTime();\n        String lowerQuestion = question.toLowerCase(Locale.ROOT);\n        if (lowerQuestion.contains("task") || lowerQuestion.contains("action item")\n                || lowerQuestion.contains("things to do")) {\n            String senderFilter = null;\n            Matcher fromMatcher = Pattern.compile("(?i)\\\\bfrom\\\\s+([a-z][a-z ]{1,30})").matcher(question);\n            if (fromMatcher.find()) senderFilter = fromMatcher.group(1).trim();\n            long dueStart = 0L, dueEnd = 0L;\n            if (lowerQuestion.contains("tomorrow") || lowerQuestion.contains("today")) {\n                java.util.Calendar day = java.util.Calendar.getInstance();\n                if (lowerQuestion.contains("tomorrow")) day.add(java.util.Calendar.DAY_OF_YEAR, 1);\n                day.set(java.util.Calendar.HOUR_OF_DAY, 0); day.set(java.util.Calendar.MINUTE, 0);\n                day.set(java.util.Calendar.SECOND, 0); day.set(java.util.Calendar.MILLISECOND, 0);\n                dueStart = day.getTimeInMillis();\n                day.add(java.util.Calendar.DAY_OF_YEAR, 1); dueEnd = day.getTimeInMillis() - 1L;\n            }\n            try (Cursor tasks = database.searchActionItems(senderFilter, dueStart, dueEnd, 50)) {\n                StringBuilder result = new StringBuilder();\n                while (tasks.moveToNext()) {\n                    String sender = tasks.getString(0);\n                    String task = tasks.getString(1);\n                    long dueAt = tasks.isNull(2) ? 0L : tasks.getLong(2);\n                    result.append("• ").append(task).append(" — ").append(sender);\n                    if (dueAt > 0L) result.append(" (due ").append(\n                            DateFormat.getDateInstance().format(new Date(dueAt))).append(")");\n                    result.append("\\n");\n                }\n                if (result.length() == 0) result.append("No extracted pending tasks matched that question.");\n                long totalMs = elapsedMs(requestStart);\n                return result.toString().trim() + "\\n\\n[Based on locally extracted WhatsApp actions.]"\n                        + "\\n\\nPERFORMANCE\\nAction lookup: SQLite\\nTotal RAG response: " + totalMs + " ms";\n            }\n        }
         long modelLoadMs = 0L;
         long keywordSearchMs = 0L;
         long semanticSearchMs = 0L;
