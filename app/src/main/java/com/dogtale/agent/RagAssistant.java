@@ -119,6 +119,37 @@ public final class RagAssistant {
         }
         keywordSearchMs = elapsedMs(keywordStart);
 
+        // Participant questions need unique sender names, not generated prose.
+        // The topic is extracted by QueryInterpreter and matched directly in SQLite.
+        boolean participantListQuestion = lowerQuestion.matches(
+                "(?s).*\\bwho\\b.*\\b(talked|talk|mentioned|mention|discussed|discuss|said)\\b.*");
+        if (participantListQuestion && !retrieved.isEmpty()) {
+            Set<String> participants = new LinkedHashSet<>();
+            for (Event event : retrieved) {
+                if (event.getType() != Event.Type.NOTIFICATION) continue;
+                String sender = event.getTitle() == null ? "" : event.getTitle().trim();
+                sender = sender.replaceFirst("(?i)^\\\\[TEST\\\\]\\\\s*", "").trim();
+                if (!sender.isEmpty() && !sender.equalsIgnoreCase("WhatsApp")) {
+                    participants.add(sender);
+                }
+            }
+            if (!participants.isEmpty()) {
+                StringBuilder names = new StringBuilder();
+                for (String participant : participants) {
+                    if (names.length() > 0) names.append(", ");
+                    names.append(participant);
+                }
+                return names.toString()
+                        + "\\n\\n[Unique senders among locally matched messages: "
+                        + participants.size() + "]"
+                        + "\\n\\nPERFORMANCE\\nKeyword retrieval: " + keywordSearchMs
+                        + " ms\\nSearch keywords: " + retrievalQuery
+                        + "\\nSemantic retrieval: skipped (direct participant lookup)"
+                        + "\\nAI inference: skipped (senders grouped locally)"
+                        + "\\nTotal response: " + elapsedMs(requestStart) + " ms";
+            }
+        }
+
         // Listing questions such as "what messages mention the meeting?" need
         // matching source messages, not a generated summary. Return the indexed
         // SQLite matches directly and avoid loading the local language model.
