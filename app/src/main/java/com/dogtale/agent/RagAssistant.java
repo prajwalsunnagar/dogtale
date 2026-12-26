@@ -54,8 +54,9 @@ public final class RagAssistant {
         String nativeTiming = "Native timing unavailable";
         boolean modelWasLoaded = LlamaNative.isModelLoaded();
         boolean semanticSearchRan = false;
+        boolean directRequestQuestion = Pattern.compile(
+                "(?i)what did\\s+(.+?)\\s+ask me to do\\??").matcher(question.trim()).matches();
 
-        report(progress, "Searching stored events...");
         report(progress, "Searching stored events...");
         List<Event> retrieved = new ArrayList<>();
         Set<String> ids = new HashSet<>();
@@ -74,7 +75,7 @@ public final class RagAssistant {
 
         // Semantic retrieval is the fallback for differently worded questions.
         // It also fills gaps when exact text search returns only a few records.
-        if (retrieved.size() < 6) {
+        if (retrieved.size() < 6 && !directRequestQuestion) {
             semanticSearchRan = true;
             report(progress, "Running semantic search (first run may prepare the embedding model)...");
             long semanticStart = System.nanoTime();
