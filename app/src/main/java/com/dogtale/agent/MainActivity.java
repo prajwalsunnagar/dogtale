@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.DownloadManager;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.pm.PackageManager;
@@ -38,6 +39,7 @@ import com.dogtale.agent.rag.SemanticIndex;
 import com.dogtale.agent.workers.MissedCallWorker;
 import com.dogtale.agent.llm.LlamaNative;
 
+import java.io.File;
 import java.text.DateFormat;
 import java.util.Date;
 import java.util.List;
