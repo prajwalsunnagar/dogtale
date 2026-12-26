@@ -8,6 +8,7 @@ import com.dogtale.agent.storage.ContextBuilder;
 import com.dogtale.agent.storage.Event;
 import com.dogtale.agent.storage.EventRepository;
 import com.dogtale.agent.storage.LocalDatabase;
+import com.dogtale.agent.storage.QueryInterpreter;
 
 import java.io.File;
 import java.util.ArrayList;
