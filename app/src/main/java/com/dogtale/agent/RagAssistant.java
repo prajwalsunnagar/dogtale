@@ -27,7 +27,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Local retrieval-augmented answering: retrieve device events, build a bounded
- * context pack, and ask the on-device Qwen model to answer from that evidence.
+ * context pack, and ask the selected on-device model to answer from that evidence.
  */
 public final class RagAssistant {
     private final Context appContext;
@@ -204,7 +204,7 @@ public final class RagAssistant {
 
         report(progress, "Generating a short answer on this phone (up to 12 tokens)...");
         long inferenceStart = System.nanoTime();
-        String answer = LlamaNative.generate(prompt, 12);
+        String answer = LlamaNative.generate(prompt, LocalModelConfig.ANSWER_MAX_TOKENS);
         inferenceMs = elapsedMs(inferenceStart);
         if (answer != null) {
             int timingStart = answer.indexOf("[[DOGTALE_NATIVE_TIMING|");
@@ -217,7 +217,7 @@ public final class RagAssistant {
             }
         }
         if (answer == null || answer.trim().isEmpty()) {
-            answer = "Qwen returned an empty answer. Try a shorter question.";
+            answer = LocalModelConfig.DISPLAY_NAME + " returned an empty answer. Try a shorter question.";
         } else {
             answer = answer.trim() + "\n\n[Based on " + retrieved.size()
                     + " locally retrieved event(s).]";
