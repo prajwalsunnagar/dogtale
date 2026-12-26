@@ -34,7 +34,8 @@ public final class ActionExtractor {
 
     public static Action extract(String title, String message, long receivedAt) {
         if (message == null || message.trim().isEmpty()) return null;
-        String normalizedMessage = message.trim().replaceFirst("(?i)^[^:]{1,40}:\\\\s*", "");\n        Matcher matcher = ACTION.matcher(normalizedMessage);
+        String normalizedMessage = message.trim().replaceFirst("(?i)^[^:]{1,40}:\\s*", "");
+        Matcher matcher = ACTION.matcher(normalizedMessage);
         if (!matcher.find()) return null;
 
         String sender = title == null ? "" : title.trim();
