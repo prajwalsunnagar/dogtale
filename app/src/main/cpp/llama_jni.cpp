@@ -170,7 +170,7 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
     const auto tokenGenerationStart = std::chrono::steady_clock::now();
     std::string output;
     int generatedTokens = 0;
-    const int limit = std::max(1, std::min((int) maxTokens, 160));
+    const int limit = std::max(1, std::min((int) maxTokens, 256));
     DOGTALE_LOGI("generate: prompt evaluation complete prompt_tokens=%d prompt_eval_ms=%lld; starting generation limit=%d",
                  (int) tokenCount, promptEvalMs, limit);
     for (int i = 0; i < limit; ++i) {
