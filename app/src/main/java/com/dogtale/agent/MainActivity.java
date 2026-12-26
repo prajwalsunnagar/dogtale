@@ -467,13 +467,16 @@ public class MainActivity extends Activity {
             Toast.makeText(this, "Enter a question first", Toast.LENGTH_SHORT).show();
             return;
         }
-        assistantAnswerView.setText("Searching your events and generating a local answer...");
+        assistantAnswerView.setText("Starting local search...");
         searchExecutor.execute(() -> {
             String answer;
             try {
                 RagAssistant assistant = new RagAssistant(
                         getApplicationContext(), LocalDatabase.getInstance(getApplicationContext()));
-                answer = assistant.answer(question);
+                answer = assistant.answer(question, stage ->
+                        runOnUiThread(() -> {
+                            if (!isFinishing()) assistantAnswerView.setText(stage);
+                        }));
             } catch (Throwable error) {
                 answer = "Dogtale could not answer: " + error.getClass().getSimpleName()
                         + " — " + error.getMessage();
