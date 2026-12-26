@@ -21,7 +21,7 @@ public final class QueryInterpreter {
         }
 
         String keyword = lower
-                .replaceAll("\\b(what did|what has|what|who|when|where|why|how|show me|show|find|search for|search|look for|tell me|anything about|any update on|updates? on|recent|latest|my|me|please|did|ask|to|do|i|have|received|from|the|a|an|about|can|could|would|should|messages?|notifications?|missed calls?|calls?|call log|who called|mention(?:s|ed)?|contain(?:s|ed)?|include(?:s|d)?|show(?:s|ed)?)\\b", " ")
+                .replaceAll("\\b(what did|what has|what|who|when|where|why|how|show me|show|find|search for|search|look for|tell me|anything about|any update on|updates? on|recent|latest|my|me|please|did|ask|to|do|i|have|received|from|the|a|an|about|can|could|would|should|all|talked|talk|speaking|mentioned|mention|discussed|discuss|said|say|people|person|names?|name|give|just|only|list|messages?|notifications?|missed calls?|calls?|call log|who called|contain(?:s|ed)?|include(?:s|d)?|show(?:s|ed)?)\\b", " ")
                 .replaceAll("[?.,!]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
