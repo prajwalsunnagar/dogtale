@@ -14,6 +14,11 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.text.DateFormat;
+import java.util.Date;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -50,23 +55,7 @@ public final class RagAssistant {
         boolean modelWasLoaded = LlamaNative.isModelLoaded();
         boolean semanticSearchRan = false;
 
-        report(progress, "Checking local Qwen model...");
-        File modelDirectory = appContext.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
-        if (modelDirectory == null) modelDirectory = appContext.getFilesDir();
-        File modelFile = new File(modelDirectory, "qwen2.5-0.5b-instruct-q4_k_m.gguf");
-        if (!modelFile.isFile() || modelFile.length() < 400_000_000L) {
-            return "The Qwen model is not downloaded. Download it first from the Dogtale home screen.";
-        }
-
-        if (!modelWasLoaded) {
-            long loadStart = System.nanoTime();
-            boolean loaded = LlamaNative.loadModel(modelFile.getAbsolutePath());
-            modelLoadMs = elapsedMs(loadStart);
-            if (!loaded) {
-                return "Dogtale could not load Qwen. Check available device memory.";
-            }
-        }
-
+        report(progress, "Searching stored events...");
         report(progress, "Searching stored events...");
         List<Event> retrieved = new ArrayList<>();
         Set<String> ids = new HashSet<>();
@@ -100,6 +89,41 @@ public final class RagAssistant {
             return "I couldn't find relevant notifications or missed calls in Dogtale's stored history, so I don't have personal records to answer this from.";
         }
 
+        // For direct "what did <person> ask me to do?" questions, the notification
+        // itself is the source of truth. Return its original text instead of
+        // spending minutes asking a small local model to paraphrase it.
+        String directMessage = findDirectRequestMessage(question, retrieved);
+        if (directMessage != null) {
+            long totalMs = elapsedMs(requestStart);
+            String performance = "\n\nPERFORMANCE\n"
+                    + "Model load: skipped (direct message lookup)"
+                    + "\nKeyword retrieval: " + keywordSearchMs + " ms"
+                    + "\nSearch keywords: " + retrievalQuery
+                    + "\nSemantic retrieval: "
+                    + (semanticSearchRan ? semanticSearchMs + " ms" : "skipped (enough keyword matches)")
+                    + "\nContext + prompt preparation: skipped"
+                    + "\nPrompt + generation: skipped (original notification returned)"
+                    + "\nTotal RAG response: " + totalMs + " ms";
+            return directMessage + "\n\n[Based on a locally stored WhatsApp notification.]" + performance;
+        }
+
+        report(progress, "Checking local Qwen model...");
+        File modelDirectory = appContext.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
+        if (modelDirectory == null) modelDirectory = appContext.getFilesDir();
+        File modelFile = new File(modelDirectory, "qwen2.5-0.5b-instruct-q4_k_m.gguf");
+        if (!modelFile.isFile() || modelFile.length() < 400_000_000L) {
+            return "The Qwen model is not downloaded. Download it first from the Dogtale home screen.";
+        }
+
+        if (!modelWasLoaded) {
+            long loadStart = System.nanoTime();
+            boolean loaded = LlamaNative.loadModel(modelFile.getAbsolutePath());
+            modelLoadMs = elapsedMs(loadStart);
+            if (!loaded) {
+                return "Dogtale could not load Qwen. Check available device memory.";
+            }
+        }
+
         report(progress, "Preparing " + retrieved.size() + " event records...");
         long promptStart = System.nanoTime();
         String context = ContextBuilder.build(retrieved, 3, 700);
@@ -113,7 +137,7 @@ public final class RagAssistant {
                 + "<|im_start|>assistant\n";
         promptPreparationMs = elapsedMs(promptStart);
 
-        report(progress, "Generating a short answer on this phone (up to 20 tokens)...");
+        report(progress, "Generating a short answer on this phone (up to 12 tokens)...");
         long inferenceStart = System.nanoTime();
         String answer = LlamaNative.generate(prompt, 12);
         inferenceMs = elapsedMs(inferenceStart);
@@ -146,6 +170,28 @@ public final class RagAssistant {
                 + "\n" + nativeTiming.replace("|", "\n")
                 + "\nTotal RAG response: " + totalMs + " ms";
         return answer + performance;
+    }
+
+    private static String findDirectRequestMessage(String question, List<Event> events) {
+        Matcher matcher = Pattern.compile(
+                "(?i)what did\\s+(.+?)\\s+ask me to do\\??").matcher(question.trim());
+        if (!matcher.matches()) return null;
+
+        String person = matcher.group(1).trim().toLowerCase(Locale.ROOT);
+        for (Event event : events) {
+            if (event == null || event.getType() != Event.Type.NOTIFICATION) continue;
+            String title = event.getTitle() == null ? "" : event.getTitle().trim();
+            String details = event.getDetails() == null ? "" : event.getDetails().trim();
+            String searchable = (title + " " + details).toLowerCase(Locale.ROOT);
+            if (!searchable.contains(person) || details.isEmpty()) continue;
+
+            String timestamp = DateFormat.getDateTimeInstance(
+                    DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())
+                    .format(new Date(event.getTimestamp()));
+            String sender = title.isEmpty() ? matcher.group(1).trim() : title;
+            return sender + " — " + details + "\\nReceived: " + timestamp;
+        }
+        return null;
     }
 
     private static long elapsedMs(long startNanos) {
