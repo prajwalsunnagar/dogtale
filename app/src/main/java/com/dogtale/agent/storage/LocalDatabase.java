@@ -176,7 +176,28 @@ public final class LocalDatabase extends SQLiteOpenHelper {
                 null, null, null, null, "updated_at DESC");
     }
 
-    public synchronized android.database.Cursor searchActionItems(\n            String sender, long dueStart, long dueEnd, int limit) {\n        StringBuilder selection = new StringBuilder("status = ?");\n        java.util.ArrayList<String> args = new java.util.ArrayList<>();\n        args.add("PENDING");\n        if (sender != null && !sender.trim().isEmpty()) {\n            selection.append(" AND sender LIKE ?");\n            args.add("%" + sender.trim() + "%");\n        }\n        if (dueStart > 0L && dueEnd > dueStart) {\n            selection.append(" AND due_at BETWEEN ? AND ?");\n            args.add(String.valueOf(dueStart));\n            args.add(String.valueOf(dueEnd));\n        }\n        args.add(String.valueOf(Math.max(1, limit)));\n        return getReadableDatabase().rawQuery(\n                "SELECT sender, task, due_at, source_time, category FROM action_items WHERE "\n                        + selection + " ORDER BY COALESCE(due_at, source_time) ASC LIMIT ?",\n                args.toArray(new String[0]));\n    }\n\n    public synchronized void clearTestNotifications() {
+    public synchronized android.database.Cursor searchActionItems(
+            String sender, long dueStart, long dueEnd, int limit) {
+        StringBuilder selection = new StringBuilder("status = ?");
+        java.util.ArrayList<String> args = new java.util.ArrayList<>();
+        args.add("PENDING");
+        if (sender != null && !sender.trim().isEmpty()) {
+            selection.append(" AND sender LIKE ?");
+            args.add("%" + sender.trim() + "%");
+        }
+        if (dueStart > 0L && dueEnd > dueStart) {
+            selection.append(" AND due_at BETWEEN ? AND ?");
+            args.add(String.valueOf(dueStart));
+            args.add(String.valueOf(dueEnd));
+        }
+        args.add(String.valueOf(Math.max(1, limit)));
+        return getReadableDatabase().rawQuery(
+                "SELECT sender, task, due_at, source_time, category FROM action_items WHERE "
+                        + selection + " ORDER BY COALESCE(due_at, source_time) ASC LIMIT ?",
+                args.toArray(new String[0]));
+    }
+
+    public synchronized void clearTestNotifications() {
         SQLiteDatabase writable = getWritableDatabase();
         writable.delete("action_items", "notification_id IN (SELECT id FROM notification_events WHERE title LIKE '%[TEST]%')", null);
         writable.delete("notification_events", "title LIKE '%[TEST]%'", null);
