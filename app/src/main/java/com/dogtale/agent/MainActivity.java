@@ -218,13 +218,13 @@ public class MainActivity extends Activity {
                 List<Event> keyword = eventRepository.retrieveEvents(
                         query, parsed.getType(), 100);
 
-                // Keep semantic ranking first, while retaining exact text matches.
+                // Prioritize exact matches, then add semantically related events.
                 events = new ArrayList<>();
                 Set<String> includedIds = new HashSet<>();
-                for (Event event : semantic) {
+                for (Event event : keyword) {
                     if (includedIds.add(event.getEventId())) events.add(event);
                 }
-                for (Event event : keyword) {
+                for (Event event : semantic) {
                     if (includedIds.add(event.getEventId())) events.add(event);
                 }
                 searchStatus = "Offline semantic search • " + semantic.size()
