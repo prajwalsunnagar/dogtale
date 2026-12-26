@@ -29,6 +29,7 @@ import com.dogtale.agent.storage.LocalDatabase;
 import com.dogtale.agent.storage.QueryInterpreter;
 import com.dogtale.agent.rag.SemanticIndex;
 import com.dogtale.agent.workers.MissedCallWorker;
+import com.dogtale.agent.llm.LlamaNative;
 
 import java.text.DateFormat;
 import java.util.Date;
@@ -312,7 +313,16 @@ public class MainActivity extends Activity {
                 ? "Missed-call access: enabled (background checks about every 15 minutes)"
                 : "Missed-call access: not enabled";
 
-        statusView.setText(notificationStatus + "\n" + callStatus);
+        String nativeStatus;
+        try {
+            nativeStatus = "Local AI engine: ready (" + LlamaNative.getBackendInfo() + ")";
+        } catch (UnsatisfiedLinkError error) {
+            nativeStatus = "Local AI engine: native library unavailable";
+        } catch (RuntimeException error) {
+            nativeStatus = "Local AI engine: initialization failed";
+        }
+
+        statusView.setText(notificationStatus + "\n" + callStatus + "\n" + nativeStatus);
     }
 
     private void refreshEvents() {
