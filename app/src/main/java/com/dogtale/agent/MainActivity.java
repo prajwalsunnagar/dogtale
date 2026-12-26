@@ -59,9 +59,6 @@ public class MainActivity extends Activity {
     private EditText assistantQuestionInput;
     private TextView assistantAnswerView;
     private long modelDownloadId = -1L;
-    private static final String MODEL_FILE = "qwen2.5-0.5b-instruct-q4_k_m.gguf";
-    private static final String MODEL_URL =
-            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true";
     private final BroadcastReceiver modelDownloadReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -74,7 +71,7 @@ public class MainActivity extends Activity {
                 if (cursor != null && cursor.moveToFirst()) {
                     int status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
                     if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                        modelStatusView.setText("Qwen model downloaded. Tap RUN LOCAL AI TEST.");
+                        modelStatusView.setText(LocalModelConfig.DISPLAY_NAME + " downloaded. Run the local AI test when ready.");
                     } else {
                         int reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
                         modelStatusView.setText("Model download failed (code " + reason + "). Tap download to retry.");
@@ -94,138 +91,133 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         eventRepository = new EventRepository(LocalDatabase.getInstance(this));
 
+        ScrollView page = new ScrollView(this);
+        page.setFillViewport(true);
+        page.setBackgroundColor(0xFFF4F6FA);
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setPadding(32, 32, 32, 24);
+        layout.setPadding(dp(20), dp(24), dp(20), dp(28));
+        page.addView(layout);
 
         TextView title = new TextView(this);
         title.setText("Dogtale");
-        title.setTextSize(28);
-        title.setPadding(0, 0, 0, 12);
+        title.setTextSize(30);
+        title.setTypeface(null, android.graphics.Typeface.BOLD);
+        title.setTextColor(0xFF172033);
         layout.addView(title);
 
+        TextView subtitle = new TextView(this);
+        subtitle.setText("Your private, on-device communication assistant");
+        subtitle.setTextSize(14);
+        subtitle.setTextColor(0xFF687386);
+        subtitle.setPadding(0, dp(3), 0, dp(18));
+        layout.addView(subtitle);
+
+        LinearLayout statusSection = createSection(layout, "Device connection",
+                "Permissions and local services");
         statusView = new TextView(this);
-        statusView.setTextSize(14);
-        statusView.setPadding(0, 0, 0, 8);
-        layout.addView(statusView);
+        statusView.setTextSize(13);
+        statusView.setTextColor(0xFF465267);
+        statusView.setLineSpacing(dp(4), 1f);
+        statusSection.addView(statusView);
 
-        modelStatusView = new TextView(this);
-        modelStatusView.setTextSize(13);
-        modelStatusView.setPadding(0, 0, 0, 4);
-        layout.addView(modelStatusView);
-
-        Button downloadModelButton = new Button(this);
-        downloadModelButton.setText("DOWNLOAD QWEN MODEL (~491 MB)");
-        downloadModelButton.setOnClickListener(v -> downloadLocalModel());
-        layout.addView(downloadModelButton);
-
-        Button testModelButton = new Button(this);
-        testModelButton.setText("RUN LOCAL AI TEST");
-        testModelButton.setOnClickListener(v -> runLocalAiTest());
-        layout.addView(testModelButton);
-
-        modelOutputView = new TextView(this);
-        modelOutputView.setTextSize(13);
-        modelOutputView.setPadding(8, 4, 8, 12);
-        modelOutputView.setText("AI test output will appear here.");
-        layout.addView(modelOutputView);
-
-        TextView assistantTitle = new TextView(this);
-        assistantTitle.setText("Ask Dogtale (local RAG)");
-        assistantTitle.setTextSize(18);
-        assistantTitle.setPadding(0, 12, 0, 4);
-        layout.addView(assistantTitle);
-
+        LinearLayout askSection = createSection(layout, "Ask Dogtale",
+                "Search your locally stored notifications and call events");
         assistantQuestionInput = new EditText(this);
         assistantQuestionInput.setSingleLine(false);
         assistantQuestionInput.setMinLines(2);
-        assistantQuestionInput.setHint("Ask about your notifications or calls...");
-        layout.addView(assistantQuestionInput);
-
-        Button askAssistantButton = new Button(this);
-        askAssistantButton.setText("ASK DOGTALE");
+        assistantQuestionInput.setMaxLines(4);
+        assistantQuestionInput.setHint("e.g. Who discussed the meeting?");
+        askSection.addView(assistantQuestionInput, matchWrap());
+        Button askAssistantButton = createButton("Ask Dogtale");
         askAssistantButton.setOnClickListener(v -> askDogtale());
-        layout.addView(askAssistantButton);
-
+        askSection.addView(askAssistantButton, matchWrap());
         assistantAnswerView = new TextView(this);
         assistantAnswerView.setTextSize(14);
-        assistantAnswerView.setPadding(8, 8, 8, 12);
-        assistantAnswerView.setText("Answers use locally retrieved events and the on-device Qwen model.");
-        layout.addView(assistantAnswerView);
+        assistantAnswerView.setTextColor(0xFF263247);
+        assistantAnswerView.setText("Your answers will appear here.");
+        assistantAnswerView.setPadding(0, dp(12), 0, dp(4));
+        assistantAnswerView.setTextIsSelectable(true);
+        askSection.addView(assistantAnswerView);
 
-        Button notificationButton = new Button(this);
-        notificationButton.setText("Enable notification access");
+        LinearLayout modelSection = createSection(layout, "Local AI model",
+                "Qwen is the current default, not a permanent model choice");
+        modelStatusView = new TextView(this);
+        modelStatusView.setTextSize(13);
+        modelStatusView.setTextColor(0xFF687386);
+        modelSection.addView(modelStatusView);
+        Button downloadModelButton = createButton("Download " + LocalModelConfig.DISPLAY_NAME);
+        downloadModelButton.setOnClickListener(v -> downloadLocalModel());
+        modelSection.addView(downloadModelButton, matchWrap());
+        Button testModelButton = createButton("Test local AI");
+        testModelButton.setOnClickListener(v -> runLocalAiTest());
+        modelSection.addView(testModelButton, matchWrap());
+        modelOutputView = new TextView(this);
+        modelOutputView.setTextSize(12);
+        modelOutputView.setTextColor(0xFF687386);
+        modelOutputView.setText("Model diagnostics will appear here.");
+        modelOutputView.setPadding(0, dp(8), 0, 0);
+        modelSection.addView(modelOutputView);
+
+        LinearLayout accessSection = createSection(layout, "Permissions",
+                "Enable the data sources Dogtale can access");
+        Button notificationButton = createButton("Enable notification access");
         notificationButton.setOnClickListener(v ->
                 startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-        layout.addView(notificationButton);
-
-        Button missedCallsButton = new Button(this);
-        missedCallsButton.setText("Enable missed-call detection");
+        accessSection.addView(notificationButton, matchWrap());
+        Button missedCallsButton = createButton("Enable missed-call detection");
         missedCallsButton.setOnClickListener(v -> requestMissedCallAccess());
-        layout.addView(missedCallsButton);
+        accessSection.addView(missedCallsButton, matchWrap());
 
-        Button seedButton = new Button(this);
-        seedButton.setText("INSERT 1,000 TEST MESSAGES");
-        seedButton.setOnClickListener(v -> insertSampleEvents());
-        layout.addView(seedButton);
-
+        LinearLayout searchSection = createSection(layout, "Event history",
+                "Browse and search events stored on this device");
         LinearLayout searchRow = new LinearLayout(this);
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
         searchInput = new EditText(this);
         searchInput.setSingleLine(true);
-        searchInput.setHint("Search events (name, app, message...)");
+        searchInput.setHint("Search name, app or message");
         searchRow.addView(searchInput, new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-        Button searchButton = new Button(this);
-        searchButton.setText("Search");
+        Button searchButton = createButton("Search");
         searchButton.setOnClickListener(v -> searchEvents());
         searchRow.addView(searchButton);
-        layout.addView(searchRow);
-
-        Button refreshButton = new Button(this);
-        refreshButton.setText("Show all recent events");
+        searchSection.addView(searchRow, matchWrap());
+        Button refreshButton = createButton("Show recent events");
         refreshButton.setOnClickListener(v -> {
             searchInput.setText("");
             refreshEvents();
         });
-        layout.addView(refreshButton);
-
-        TextView eventsTitle = new TextView(this);
-        eventsTitle.setText("Event history");
-        eventsTitle.setTextSize(20);
-        eventsTitle.setPadding(0, 12, 0, 4);
-        layout.addView(eventsTitle);
-
+        searchSection.addView(refreshButton, matchWrap());
         retrievalSummary = new TextView(this);
         retrievalSummary.setTextSize(12);
-        retrievalSummary.setPadding(0, 0, 0, 8);
-        layout.addView(retrievalSummary);
-
-        TextView contextTitle = new TextView(this);
-        contextTitle.setText("Prepared context preview");
-        contextTitle.setTextSize(16);
-        contextTitle.setPadding(0, 4, 0, 2);
-        layout.addView(contextTitle);
-
+        retrievalSummary.setTextColor(0xFF687386);
+        retrievalSummary.setPadding(0, dp(8), 0, dp(4));
+        searchSection.addView(retrievalSummary);
         contextPreview = new TextView(this);
         contextPreview.setTextSize(12);
-        contextPreview.setPadding(8, 4, 8, 8);
-        contextPreview.setMaxLines(8);
+        contextPreview.setTextColor(0xFF687386);
+        contextPreview.setMaxLines(5);
         contextPreview.setText("Search for events to prepare context.");
-        layout.addView(contextPreview);
-
-        ScrollView scrollView = new ScrollView(this);
+        searchSection.addView(contextPreview);
         eventsContainer = new LinearLayout(this);
         eventsContainer.setOrientation(LinearLayout.VERTICAL);
-        scrollView.addView(eventsContainer);
-        layout.addView(scrollView, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        searchSection.addView(eventsContainer);
 
-        setContentView(layout);
+        LinearLayout developerSection = createSection(layout, "Developer tools",
+                "Tap this section to show test-data utilities");
+        LinearLayout developerContent = new LinearLayout(this);
+        developerContent.setOrientation(LinearLayout.VERTICAL);
+        Button seedButton = createButton("Insert 1,000 test messages");
+        seedButton.setOnClickListener(v -> insertSampleEvents());
+        developerContent.addView(seedButton, matchWrap());
+        developerSection.addView(developerContent);
+        developerContent.setVisibility(View.GONE);
+        developerSection.setOnClickListener(v -> developerContent.setVisibility(
+                developerContent.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+
+        setContentView(page);
         IntentFilter downloadFilter = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
         if (Build.VERSION.SDK_INT >= 33) {
             registerReceiver(modelDownloadReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED);
@@ -235,21 +227,53 @@ public class MainActivity extends Activity {
         refreshModelStatus();
         refreshStatus();
         refreshEvents();
-
-        if (hasCallLogPermission()) {
-            scheduleMissedCallDetection();
-        }
+        if (hasCallLogPermission()) scheduleMissedCallDetection();
     }
 
-    @Override
-    protected void onResume() {
-        super.onResume();
-        refreshStatus();
-        if (searchInput == null || searchInput.getText().toString().trim().isEmpty()) {
-            refreshEvents();
-        } else {
-            searchEvents();
-        }
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    }
+
+    private Button createButton(String label) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextSize(14);
+        return button;
+    }
+
+    private LinearLayout createSection(LinearLayout parent, String heading, String description) {
+        LinearLayout section = new LinearLayout(this);
+        section.setOrientation(LinearLayout.VERTICAL);
+        section.setPadding(dp(16), dp(14), dp(16), dp(14));
+        android.graphics.drawable.GradientDrawable background =
+                new android.graphics.drawable.GradientDrawable();
+        background.setColor(0xFFFFFFFF);
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(1), 0xFFE6EAF0);
+        section.setBackground(background);
+        LinearLayout.LayoutParams sectionParams = matchWrap();
+        sectionParams.bottomMargin = dp(14);
+        parent.addView(section, sectionParams);
+
+        TextView titleView = new TextView(this);
+        titleView.setText(heading);
+        titleView.setTextSize(17);
+        titleView.setTypeface(null, android.graphics.Typeface.BOLD);
+        titleView.setTextColor(0xFF172033);
+        section.addView(titleView);
+        TextView descriptionView = new TextView(this);
+        descriptionView.setText(description);
+        descriptionView.setTextSize(12);
+        descriptionView.setTextColor(0xFF7A8494);
+        descriptionView.setPadding(0, dp(3), 0, dp(10));
+        section.addView(descriptionView);
+        return section;
     }
 
     // Deterministic local stress dataset. Every generated record is clearly marked [TEST].
@@ -430,46 +454,46 @@ public class MainActivity extends Activity {
         File directory = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
         if (directory == null) directory = getFilesDir();
         if (!directory.exists()) directory.mkdirs();
-        return new File(directory, MODEL_FILE);
+        return new File(directory, LocalModelConfig.FILE_NAME);
     }
 
     private void downloadLocalModel() {
         File modelFile = getModelFile();
         if (modelFile.exists() && modelFile.length() > 400_000_000L) {
             refreshModelStatus();
-            Toast.makeText(this, "Qwen model is already downloaded", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, LocalModelConfig.DISPLAY_NAME + " is already downloaded", Toast.LENGTH_SHORT).show();
             return;
         }
         DownloadManager manager = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
-        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(MODEL_URL));
-        request.setTitle("Dogtale Qwen AI model");
-        request.setDescription("Downloading the 491 MB model for offline AI");
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(LocalModelConfig.DOWNLOAD_URL));
+        request.setTitle("Dogtale " + LocalModelConfig.DISPLAY_NAME);
+        request.setDescription("Downloading the selected model for offline AI");
         request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
         request.setAllowedOverMetered(true);
         request.setAllowedOverRoaming(false);
-        request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, MODEL_FILE);
+        request.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, LocalModelConfig.FILE_NAME);
         modelDownloadId = manager.enqueue(request);
-        modelStatusView.setText("Downloading Qwen model. Android will show download progress in notifications.");
+        modelStatusView.setText("Downloading " + LocalModelConfig.DISPLAY_NAME + ". Android will show progress in notifications.");
     }
 
     private void refreshModelStatus() {
         File modelFile = getModelFile();
         if (modelFile.exists() && modelFile.length() > 400_000_000L) {
             modelStatusView.setText(LlamaNative.isModelLoaded()
-                    ? "Qwen model downloaded and loaded."
-                    : "Qwen model downloaded. Tap RUN LOCAL AI TEST to load it.");
+                    ? LocalModelConfig.DISPLAY_NAME + " downloaded and loaded."
+                    : LocalModelConfig.DISPLAY_NAME + " downloaded. Run the local AI test to load it.");
         } else {
-            modelStatusView.setText("Qwen model not downloaded yet.");
+            modelStatusView.setText(LocalModelConfig.DISPLAY_NAME + " is not downloaded yet.");
         }
     }
 
     private void runLocalAiTest() {
         File modelFile = getModelFile();
-        if (!modelFile.exists() || modelFile.length() < 400_000_000L) {
-            Toast.makeText(this, "Download the Qwen model first", Toast.LENGTH_LONG).show();
+        if (!modelFile.exists() || modelFile.length() < LocalModelConfig.MIN_FILE_BYTES) {
+            Toast.makeText(this, "Download " + LocalModelConfig.DISPLAY_NAME + " first", Toast.LENGTH_LONG).show();
             return;
         }
-        modelStatusView.setText("Loading Qwen model and preparing local inference...");
+        modelStatusView.setText("Loading " + LocalModelConfig.DISPLAY_NAME + " and preparing local inference...");
         modelOutputView.setText("Running offline test...");
         searchExecutor.execute(() -> {
             long totalStart = System.nanoTime();
@@ -484,9 +508,9 @@ public class MainActivity extends Activity {
                 if (!loaded) {
                     result = "Could not load model. Check available device memory.";
                 } else {
-                    String prompt = "<|im_start|>system\nYou are Dogtale, a concise personal assistant.\n<|im_end|>\n"
-                            + "<|im_start|>user\nReply with exactly: Dogtale local AI is working.\n<|im_end|>\n"
-                            + "<|im_start|>assistant\n";
+                    String prompt = LocalModelConfig.formatPrompt(
+                            "You are Dogtale, a concise personal assistant.",
+                            "Reply with exactly: Dogtale local AI is working.");
                     long inferenceStart = System.nanoTime();
                     result = LlamaNative.generate(prompt, 48);
                     inferenceMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - inferenceStart);
@@ -503,8 +527,8 @@ public class MainActivity extends Activity {
                     + "\nTotal test: " + totalMs + " ms";
             runOnUiThread(() -> {
                 modelStatusView.setText(LlamaNative.isModelLoaded()
-                        ? "Qwen model loaded. Local inference available."
-                        : "Qwen model is not loaded.");
+                        ? LocalModelConfig.DISPLAY_NAME + " loaded. Local inference available."
+                        : LocalModelConfig.DISPLAY_NAME + " is not loaded.");
                 modelOutputView.setText("AI test result:\n" + output + report);
             });
         });
