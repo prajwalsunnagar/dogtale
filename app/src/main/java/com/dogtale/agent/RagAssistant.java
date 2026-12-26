@@ -125,15 +125,15 @@ public final class RagAssistant {
         if (deterministicResult != null) {
             long totalMs = elapsedMs(requestStart);
             return deterministicResult.getText()
-                    + "\\n\\n[Based on " + deterministicResult.getMatchedRecords()
+                    + "\n\n[Based on " + deterministicResult.getMatchedRecords()
                     + " locally matched event(s).]"
-                    + "\\n\\nPERFORMANCE"
-                    + "\\nQuery intent: " + parsedQuery.getIntent().name()
-                    + "\\nKeyword retrieval: " + keywordSearchMs + " ms"
-                    + "\\nSearch keywords: " + retrievalQuery
-                    + "\\nSemantic retrieval: skipped (deterministic local query)"
-                    + "\\nAI inference: skipped (SQLite results operation)"
-                    + "\\nTotal response: " + totalMs + " ms";
+                    + "\n\nPERFORMANCE"
+                    + "\nQuery intent: " + parsedQuery.getIntent().name()
+                    + "\nKeyword retrieval: " + keywordSearchMs + " ms"
+                    + "\nSearch keywords: " + retrievalQuery
+                    + "\nSemantic retrieval: skipped (deterministic local query)"
+                    + "\nAI inference: skipped (SQLite results operation)"
+                    + "\nTotal response: " + totalMs + " ms";
         }
 
         // Semantic retrieval is the fallback for differently worded questions.
