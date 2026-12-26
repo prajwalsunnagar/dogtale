@@ -138,7 +138,7 @@ public final class RagAssistant {
                 + (retrieved.size() >= 6 ? "skipped (enough keyword matches)" : semanticSearchMs + " ms")
                 + "\nContext + prompt preparation: " + promptPreparationMs + " ms"
                 + "\nPrompt + generation: " + inferenceMs + " ms"
-                + "\n" + nativeTiming.replace("|", "\\n")
+                + "\n" + nativeTiming.replace("|", "\n")
                 + "\nTotal RAG response: " + totalMs + " ms";
         return answer + performance;
     }
