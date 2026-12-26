@@ -140,6 +140,7 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
         return env->NewStringUTF("Could not allocate prompt batch.");
     }
 
+    const auto promptEvalStart = std::chrono::steady_clock::now();
     DOGTALE_LOGI("generate: prompt evaluation started, batch_capacity=%d", (int) batchCapacity);
     for (int32_t start = 0; start < tokenCount; start += batchCapacity) {
         const int32_t count = std::min(batchCapacity, tokenCount - start);
@@ -164,9 +165,14 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
     }
     llama_batch_free(batch);
 
+    const long long promptEvalMs = (long long) std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - promptEvalStart).count();
+    const auto tokenGenerationStart = std::chrono::steady_clock::now();
     std::string output;
+    int generatedTokens = 0;
     const int limit = std::max(1, std::min((int) maxTokens, 160));
-    DOGTALE_LOGI("generate: prompt evaluation complete, starting token generation limit=%d", limit);
+    DOGTALE_LOGI("generate: prompt evaluation complete prompt_tokens=%d prompt_eval_ms=%lld; starting generation limit=%d",
+                 (int) tokenCount, promptEvalMs, limit);
     for (int i = 0; i < limit; ++i) {
         const auto tokenStart = std::chrono::steady_clock::now();
         llama_token next = llama_sampler_sample(sampler, context, -1);
@@ -184,6 +190,7 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
         }
 
         llama_sampler_accept(sampler, next);
+        generatedTokens++;
         llama_token generated = next;
         llama_batch nextBatch = llama_batch_get_one(&generated, 1);
         int nextResult = llama_decode(context, nextBatch);
@@ -191,8 +198,16 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
                      (long long) std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - tokenStart).count());
         if (nextResult != 0) break;
     }
-    DOGTALE_LOGI("generate: finished tokens_output=%d total_ms=%lld", (int) output.size(),
-                 (long long) std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - generationStart).count());
+    const long long tokenGenerationMs = (long long) std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - tokenGenerationStart).count();
+    const long long nativeTotalMs = (long long) std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now() - generationStart).count();
+    DOGTALE_LOGI("generate: finished prompt_tokens=%d prompt_eval_ms=%lld generated_tokens=%d generation_ms=%lld native_total_ms=%lld",
+                 (int) tokenCount, promptEvalMs, generatedTokens, tokenGenerationMs, nativeTotalMs);
+    output += "\\n[[DOGTALE_NATIVE_TIMING|prompt_eval_ms=" + std::to_string(promptEvalMs)
+            + "|generation_ms=" + std::to_string(tokenGenerationMs)
+            + "|prompt_tokens=" + std::to_string(tokenCount)
+            + "|generated_tokens=" + std::to_string(generatedTokens) + "]]";
     return env->NewStringUTF(output.c_str());
 }
 
