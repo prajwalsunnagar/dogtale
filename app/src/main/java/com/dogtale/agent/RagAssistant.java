@@ -15,7 +15,6 @@ import com.dogtale.agent.storage.ResultsEngine;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Locale;
@@ -112,6 +111,11 @@ public final class RagAssistant {
         // operation when the question is a list/count/group/rank request.
         QueryInterpreter.ParsedQuery parsedQuery = QueryInterpreter.parse(question);
         String retrievalQuery = parsedQuery.getKeyword();
+        if (parsedQuery.getIntent() != QueryInterpreter.Intent.ANSWER_FROM_CONTEXT
+                && (retrievalQuery == null || retrievalQuery.trim().isEmpty()
+                || retrievalQuery.matches("(?i)(it|this|that|them|these|those)"))) {
+            return "What topic should I search for? Please include a subject, person, or keyword.";
+        }
         if (retrievalQuery == null || retrievalQuery.trim().isEmpty()) {
             retrievalQuery = question.trim();
         }
