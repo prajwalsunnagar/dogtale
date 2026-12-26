@@ -254,7 +254,9 @@ public class MainActivity extends Activity {
 
     // Deterministic local stress dataset. Every generated record is clearly marked [TEST].
     private void insertSampleEvents() {
-        LocalDatabase database = LocalDatabase.getInstance(this);
+        Toast.makeText(this, "Generating 1,000 local test messages...", Toast.LENGTH_SHORT).show();
+        searchExecutor.execute(() -> {
+        LocalDatabase database = LocalDatabase.getInstance(getApplicationContext());
         String[] names = {
                 "Rahul", "Priya", "Amit", "Sneha", "Arjun", "Neha", "Karan", "Ananya",
                 "Vikram", "Meera", "Rohan", "Isha", "Dev", "Pooja", "Sanjay", "Aisha",
@@ -302,10 +304,13 @@ public class MainActivity extends Activity {
             database.saveNotification("com.whatsapp", title, body, postedAt);
         }
 
-        refreshEvents();
-        Toast.makeText(this,
-                "Inserted 1,000 varied test messages from 30 senders across 45 days",
-                Toast.LENGTH_LONG).show();
+        runOnUiThread(() -> {
+            refreshEvents();
+            Toast.makeText(this,
+                    "Inserted 1,000 varied test messages from 30 senders across 45 days",
+                    Toast.LENGTH_LONG).show();
+        });
+        });
     }
 
     private void searchEvents() {
