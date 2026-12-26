@@ -118,19 +118,36 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
     llama_memory_clear(llama_get_memory(context), true);
     llama_sampler_reset(sampler);
 
-    llama_batch batch = llama_batch_init((int32_t) tokens.size(), 0, 1);
-    for (int32_t i = 0; i < tokenCount; ++i) {
-        batch.token[i] = tokens[(size_t) i];
-        batch.pos[i] = i;
-        batch.n_seq_id[i] = 1;
-        batch.seq_id[i][0] = 0;
-        batch.logits[i] = (i == tokenCount - 1) ? 1 : 0;
+    // The context was created with n_batch=128. Evaluate longer RAG prompts
+    // in chunks instead of passing every prompt token to llama_decode at once.
+    const int32_t contextLimit = (int32_t) llama_n_ctx(context);
+    if (tokenCount > contextLimit) {
+        return env->NewStringUTF("Prompt is too long for the 1024-token model context. Reduce retrieved context.");
     }
-    batch.n_tokens = tokenCount;
 
-    if (llama_decode(context, batch) != 0) {
+    const int32_t batchCapacity = std::min(128, tokenCount);
+    llama_batch batch = llama_batch_init(batchCapacity, 0, 1);
+    if (batch.token == nullptr) {
         llama_batch_free(batch);
-        return env->NewStringUTF("Prompt evaluation failed.");
+        return env->NewStringUTF("Could not allocate prompt batch.");
+    }
+
+    for (int32_t start = 0; start < tokenCount; start += batchCapacity) {
+        const int32_t count = std::min(batchCapacity, tokenCount - start);
+        for (int32_t i = 0; i < count; ++i) {
+            const int32_t position = start + i;
+            batch.token[i] = tokens[(size_t) position];
+            batch.pos[i] = position;
+            batch.n_seq_id[i] = 1;
+            batch.seq_id[i][0] = 0;
+            batch.logits[i] = (position == tokenCount - 1) ? 1 : 0;
+        }
+        batch.n_tokens = count;
+
+        if (llama_decode(context, batch) != 0) {
+            llama_batch_free(batch);
+            return env->NewStringUTF("Prompt evaluation failed while processing a prompt chunk.");
+        }
     }
     llama_batch_free(batch);
 
