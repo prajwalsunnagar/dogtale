@@ -6,17 +6,18 @@ import android.os.Environment;
 import java.io.File;
 
 /**
- * Single source of truth for the active local GGUF model.
- * Change this profile to select another llama.cpp-compatible GGUF model.
+ * Active on-device model profile.
+ * The model and runtime can be changed here without changing Dogtale's RAG/data layers.
  */
 public final class LocalModelConfig {
-    public static final String DISPLAY_NAME = "Qwen2.5 0.5B Instruct (Q4_K_M)";
-    public static final String FILE_NAME = "qwen2.5-0.5b-instruct-q4_k_m.gguf";
+    public static final String DISPLAY_NAME = "Qwen3.5 4B Instruct (Q4_K_M)";
+    public static final String FILE_NAME = "qwen3.5-4b-q4_k_m.gguf";
     public static final String DOWNLOAD_URL =
-            "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf?download=true";
-    public static final long MIN_FILE_BYTES = 400_000_000L;
-    public static final int ANSWER_MAX_TOKENS = 12;
-    public static final int TEST_MAX_TOKENS = 48;
+            "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf?download=true";
+    // Q4_K_M is approximately 2.74 GB; reject incomplete downloads.
+    public static final long MIN_FILE_BYTES = 2_500_000_000L;
+    public static final int ANSWER_MAX_TOKENS = 192;
+    public static final int TEST_MAX_TOKENS = 96;
 
     private LocalModelConfig() {
     }
@@ -28,7 +29,7 @@ public final class LocalModelConfig {
         return new File(directory, FILE_NAME);
     }
 
-    /** Current default uses Qwen's ChatML prompt format. */
+    /** Qwen-family ChatML prompt; native generation currently uses the model's default thinking behavior. */
     public static String formatPrompt(String system, String user) {
         return "<|im_start|>system\n" + system + "\n<|im_end|>\n"
                 + "<|im_start|>user\n" + user + "\n<|im_end|>\n"
