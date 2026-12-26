@@ -27,11 +27,17 @@ import com.dogtale.agent.storage.EventRepository;
 import com.dogtale.agent.storage.ContextBuilder;
 import com.dogtale.agent.storage.LocalDatabase;
 import com.dogtale.agent.storage.QueryInterpreter;
+import com.dogtale.agent.rag.SemanticIndex;
 import com.dogtale.agent.workers.MissedCallWorker;
 
 import java.text.DateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 public class MainActivity extends Activity {
@@ -43,6 +49,8 @@ public class MainActivity extends Activity {
     private EventRepository eventRepository;
     private TextView retrievalSummary;
     private TextView contextPreview;
+    private final ExecutorService searchExecutor = Executors.newSingleThreadExecutor();
+    private int activeSearchId = 0;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -182,13 +190,57 @@ public class MainActivity extends Activity {
     private void searchEvents() {
         QueryInterpreter.ParsedQuery parsed =
                 QueryInterpreter.parse(searchInput.getText().toString());
-        List<Event> events = eventRepository.retrieveEvents(
-                parsed.getKeyword(), parsed.getType(), 100);
-        retrievalSummary.setText(parsed.getDescription() + " • " + events.size() + " event(s) retrieved");
-        contextPreview.setText(ContextBuilder.build(events, 20, 6000));
-        displayEvents(events, parsed.getOriginal().isEmpty()
-                ? "No events captured yet."
-                : "No matching events found.");
+        String query = parsed.getKeyword();
+
+        if (query == null || query.trim().isEmpty()) {
+            refreshEvents();
+            return;
+        }
+
+        final int requestId = ++activeSearchId;
+        retrievalSummary.setText("Preparing local semantic search...");
+        contextPreview.setText(
+                "Dogtale is searching your stored events on this device. " +
+                "The first search downloads the approximately 23 MB embedding model.");
+
+        searchExecutor.execute(() -> {
+            List<Event> events;
+            String searchStatus;
+            try {
+                SemanticIndex semanticIndex = new SemanticIndex(
+                        getApplicationContext(), LocalDatabase.getInstance(getApplicationContext()));
+                List<Event> semantic = semanticIndex.retrieve(query, parsed.getType(), 50);
+                List<Event> keyword = eventRepository.retrieveEvents(
+                        query, parsed.getType(), 100);
+
+                // Keep semantic ranking first, while retaining exact text matches.
+                events = new ArrayList<>();
+                Set<String> includedIds = new HashSet<>();
+                for (Event event : semantic) {
+                    if (includedIds.add(event.getEventId())) events.add(event);
+                }
+                for (Event event : keyword) {
+                    if (includedIds.add(event.getEventId())) events.add(event);
+                }
+                searchStatus = "Offline semantic search • " + semantic.size()
+                        + " semantic match(es) • " + events.size() + " total";
+            } catch (Exception error) {
+                // Keep the existing contextual text search available if model setup fails.
+                events = eventRepository.retrieveEvents(query, parsed.getType(), 100);
+                searchStatus = "Semantic search unavailable; using text search ("
+                        + error.getClass().getSimpleName() + ") • "
+                        + events.size() + " event(s)";
+            }
+
+            final List<Event> results = events;
+            final String finalStatus = parsed.getDescription() + " • " + searchStatus;
+            runOnUiThread(() -> {
+                if (requestId != activeSearchId || isFinishing()) return;
+                retrievalSummary.setText(finalStatus);
+                contextPreview.setText(ContextBuilder.build(results, 20, 6000));
+                displayEvents(results, "No matching events found.");
+            });
+        });
     }
 
     private void requestMissedCallAccess() {
@@ -315,6 +367,13 @@ public class MainActivity extends Activity {
             empty.setPadding(8, 16, 8, 16);
             eventsContainer.addView(empty);
         }
+    }
+
+
+    @Override
+    protected void onDestroy() {
+        searchExecutor.shutdown();
+        super.onDestroy();
     }
 
     private boolean isNotificationAccessEnabled() {
