@@ -1,6 +1,7 @@
 package com.dogtale.agent;
 
-import android.content.Context;\nimport android.database.Cursor;
+import android.content.Context;
+import android.database.Cursor;
 
 import com.dogtale.agent.llm.LlamaNative;
 import com.dogtale.agent.rag.SemanticIndex;
@@ -49,7 +50,8 @@ public final class RagAssistant {
         final long requestStart = System.nanoTime();
         String lowerQuestion = question.toLowerCase(Locale.ROOT);
         if (lowerQuestion.contains("task") || lowerQuestion.contains("action item")
-                || lowerQuestion.contains("things to do") || lowerQuestion.contains("need to do")\n                || lowerQuestion.contains("to-do")) {
+                || lowerQuestion.contains("things to do") || lowerQuestion.contains("need to do")
+                || lowerQuestion.contains("to-do")) {
             String senderFilter = null;
             Matcher fromMatcher = Pattern.compile("(?i)\\bfrom\\s+([a-z][a-z ]{1,30})").matcher(question);
             if (fromMatcher.find()) senderFilter = fromMatcher.group(1).trim();
