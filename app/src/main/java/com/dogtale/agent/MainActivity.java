@@ -482,6 +482,7 @@ public class MainActivity extends Activity {
         }
         assistantAnswerView.setText("Starting local search...");
         searchExecutor.execute(() -> {
+            long requestStart = System.nanoTime();
             String answer;
             try {
                 RagAssistant assistant = new RagAssistant(
@@ -494,7 +495,8 @@ public class MainActivity extends Activity {
                 answer = "Dogtale could not answer: " + error.getClass().getSimpleName()
                         + " — " + error.getMessage();
             }
-            final String result = answer;
+            long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - requestStart);
+            final String result = answer + "\n\n[Total search + AI response: " + elapsedMs + " ms]";
             runOnUiThread(() -> {
                 if (!isFinishing()) assistantAnswerView.setText(result);
             });
