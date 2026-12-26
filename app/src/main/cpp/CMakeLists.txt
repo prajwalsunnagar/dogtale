@@ -4,7 +4,7 @@ project(dogtale_llama LANGUAGES C CXX)
 include(FetchContent)
 
 # Keep the native engine pinned so builds are reproducible.
-set(LLAMA_CPP_COMMIT 525dba5653262812d0a607e9ef1d81a9c74a2fee)
+set(LLAMA_CPP_COMMIT 9835ebd03ce75497e8c6ab04397d1ef4a5c47ebe)
 
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
