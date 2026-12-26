@@ -177,9 +177,7 @@ public final class RagAssistant {
         }
 
         report(progress, "Checking local " + LocalModelConfig.DISPLAY_NAME + " model...");
-        File modelDirectory = appContext.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS);
-        if (modelDirectory == null) modelDirectory = appContext.getFilesDir();
-        File modelFile = new File(modelDirectory, LocalModelConfig.FILE_NAME);
+        File modelFile = LocalModelConfig.getModelFile(appContext);
         if (!modelFile.isFile() || modelFile.length() < LocalModelConfig.MIN_FILE_BYTES) {
             return "The selected local model is not downloaded. Download it first from the Dogtale home screen.";
         }
