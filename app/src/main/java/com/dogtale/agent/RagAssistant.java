@@ -108,15 +108,47 @@ public final class RagAssistant {
 
         // Fast SQLite text search first. Avoid running the embedding model when
         // the local database already has enough direct matches.
-        String retrievalQuery = QueryInterpreter.parse(question).getKeyword();
+        QueryInterpreter.ParsedQuery parsedQuery = QueryInterpreter.parse(question);
+        String retrievalQuery = parsedQuery.getKeyword();
         if (retrievalQuery == null || retrievalQuery.trim().isEmpty()) {
             retrievalQuery = question.trim();
         }
         long keywordStart = System.nanoTime();
-        for (Event event : repository.retrieveEvents(retrievalQuery, null, 20)) {
+        for (Event event : repository.retrieveEvents(retrievalQuery, parsedQuery.getType(), 100)) {
             if (ids.add(event.getEventId())) retrieved.add(event);
         }
         keywordSearchMs = elapsedMs(keywordStart);
+
+        // Listing questions such as "what messages mention the meeting?" need
+        // matching source messages, not a generated summary. Return the indexed
+        // SQLite matches directly and avoid loading the local language model.
+        boolean directMessageList = lowerQuestion.matches(
+                "(?s).*\\b(messages?|notifications?)\\b.*\\b(mention|mentions|contain|contains|include|includes|about)\\b.*");
+        if (directMessageList && !retrieved.isEmpty()) {
+            StringBuilder matches = new StringBuilder();
+            int shown = 0;
+            for (Event event : retrieved) {
+                if (event.getType() != Event.Type.NOTIFICATION) continue;
+                if (shown >= 30) break;
+                String title = event.getTitle() == null ? "WhatsApp" : event.getTitle();
+                String details = event.getDetails() == null ? "" : event.getDetails();
+                String received = DateFormat.getDateTimeInstance(
+                        DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())
+                        .format(new Date(event.getTimestamp()));
+                matches.append("• ").append(title).append(": ").append(details)
+                        .append("\\n  Received: ").append(received).append("\\n");
+                shown++;
+            }
+            if (shown > 0) {
+                return matches.toString().trim()
+                        + "\\n\\n[Based on locally matched WhatsApp messages.]"
+                        + "\\n\\nPERFORMANCE\\nKeyword retrieval: " + keywordSearchMs
+                        + " ms\\nSearch keywords: " + retrievalQuery
+                        + "\\nSemantic retrieval: skipped (direct message search)"
+                        + "\\nAI inference: skipped (original messages returned)"
+                        + "\\nTotal response: " + elapsedMs(requestStart) + " ms";
+            }
+        }
 
         // Semantic retrieval is the fallback for differently worded questions.
         // It also fills gaps when exact text search returns only a few records.
