@@ -193,7 +193,12 @@ public class MainActivity extends Activity {
         String query = parsed.getKeyword();
 
         if (query == null || query.trim().isEmpty()) {
-            refreshEvents();
+            List<Event> filteredEvents = eventRepository.retrieveEvents(
+                    "", parsed.getType(), 100);
+            retrievalSummary.setText(parsed.getDescription() + " • "
+                    + filteredEvents.size() + " event(s) retrieved");
+            contextPreview.setText(ContextBuilder.build(filteredEvents, 20, 6000));
+            displayEvents(filteredEvents, "No events captured yet.");
             return;
         }
 
