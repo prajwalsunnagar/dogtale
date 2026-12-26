@@ -190,7 +190,7 @@ public final class RagAssistant {
                     DateFormat.MEDIUM, DateFormat.SHORT, Locale.getDefault())
                     .format(new Date(event.getTimestamp()));
             String sender = title.isEmpty() ? matcher.group(1).trim() : title;
-            return sender + " — " + details + "\\nReceived: " + timestamp;
+            return sender + " — " + details + "\nReceived: " + timestamp;
         }
         return null;
     }
