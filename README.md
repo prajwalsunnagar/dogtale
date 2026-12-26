@@ -95,6 +95,12 @@ Planned modules as the project grows:
 
 Planned components include call-event detection, app-usage context, a context engine, a local AI runtime, reply generation, and a safety engine. These are not implemented yet.
 
+### Query engine design
+
+For the WhatsApp Manager branch, the question-answering direction is a hybrid local query engine: understand intent and constraints once, answer searchable/countable/groupable questions with reusable SQLite operations, and reserve the on-device LLM for semantic interpretation and grounded summaries.
+
+See **[Query Engine Architecture](docs/QUERY_ENGINE_ARCHITECTURE.md)** for the decision, pipeline, initial intent catalogue, fallback rules, implementation phases, and acceptance tests.
+
 ## Safety principles
 
 - Detection before automation.
