@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper;
 
 public final class LocalDatabase extends SQLiteOpenHelper {
     private static final String DATABASE_NAME = "dogtale.db";
-    private static final int DATABASE_VERSION = 3;
+    private static final int DATABASE_VERSION = 4;
     private static volatile LocalDatabase instance;
 
     public static LocalDatabase getInstance(Context context) {
@@ -30,6 +30,7 @@ public final class LocalDatabase extends SQLiteOpenHelper {
         createNotificationTable(db);
         createMissedCallTable(db);
         createEmbeddingTable(db);
+        createActionTable(db);
     }
 
     @Override
@@ -39,6 +40,9 @@ public final class LocalDatabase extends SQLiteOpenHelper {
         }
         if (oldVersion < 3) {
             createEmbeddingTable(db);
+        }
+        if (oldVersion < 4) {
+            createActionTable(db);
         }
     }
 
@@ -132,6 +136,21 @@ public final class LocalDatabase extends SQLiteOpenHelper {
     }
 
 
+    private void createActionTable(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS action_items (" +
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+                "notification_id INTEGER NOT NULL UNIQUE, " +
+                "sender TEXT NOT NULL, " +
+                "task TEXT NOT NULL, " +
+                "due_at INTEGER, " +
+                "source_time INTEGER NOT NULL, " +
+                "category TEXT NOT NULL, " +
+                "status TEXT NOT NULL DEFAULT 'PENDING', " +
+                "raw_message TEXT NOT NULL)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_action_due ON action_items(due_at)");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_action_sender ON action_items(sender)");
+    }
+
     private void createEmbeddingTable(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE IF NOT EXISTS event_embeddings (" +
                 "event_id TEXT PRIMARY KEY NOT NULL, " +
@@ -164,7 +183,23 @@ public final class LocalDatabase extends SQLiteOpenHelper {
         values.put("title", title);
         values.put("message", message);
         values.put("posted_at", postedAt);
-        return getWritableDatabase().insert("notification_events", null, values);
+        long notificationId = getWritableDatabase().insert("notification_events", null, values);
+        if (notificationId > 0) {
+            ActionExtractor.Action action = ActionExtractor.extract(title, message, postedAt);
+            if (action != null) {
+                ContentValues task = new ContentValues();
+                task.put("notification_id", notificationId);
+                task.put("sender", action.sender);
+                task.put("task", action.task);
+                if (action.dueAt > 0) task.put("due_at", action.dueAt);
+                task.put("source_time", postedAt);
+                task.put("category", action.category);
+                task.put("raw_message", message == null ? "" : message);
+                getWritableDatabase().insertWithOnConflict(
+                        "action_items", null, task, SQLiteDatabase.CONFLICT_REPLACE);
+            }
+        }
+        return notificationId;
     }
 
     public synchronized long saveMissedCall(
