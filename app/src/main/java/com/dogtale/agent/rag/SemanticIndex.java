@@ -22,6 +22,8 @@ import java.util.Set;
 public final class SemanticIndex {
     private static final int EMBEDDING_SIZE = 384;
     private static final int MAX_INDEXED_EVENTS = 1000;
+    // Exclude weakly related records instead of returning every stored event.
+    private static final double MIN_SIMILARITY = 0.30;
     private static volatile MiniLmEmbedder sharedEmbedder;
 
     private final LocalDatabase database;
@@ -101,7 +103,9 @@ public final class SemanticIndex {
 
         List<Event> results = new ArrayList<>();
         for (int i = 0; i < ranked.size() && i < limit; i++) {
-            results.add(ranked.get(i).event);
+            ScoredEvent candidate = ranked.get(i);
+            if (candidate.score < MIN_SIMILARITY) break;
+            results.add(candidate.event);
         }
         return results;
     }
