@@ -29,6 +29,7 @@ import androidx.work.PeriodicWorkRequest;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.WorkManager;
 
+import com.dogtale.agent.llm.LocalModelConfig;
 import com.dogtale.agent.listeners.NotificationMonitor;
 import com.dogtale.agent.storage.Event;
 import com.dogtale.agent.storage.EventRepository;
