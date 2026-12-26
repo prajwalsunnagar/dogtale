@@ -1,4 +1,6 @@
 #include <jni.h>
+#include <android/log.h>
+#include <chrono>
 #include <string>
 #include <mutex>
 #include <algorithm>
@@ -7,6 +9,8 @@
 #include "llama.h"
 
 namespace {
+#define DOGTALE_LOGI(...) __android_log_print(ANDROID_LOG_INFO, "DogtaleLLM", __VA_ARGS__)
+#define DOGTALE_LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "DogtaleLLM", __VA_ARGS__)
 std::once_flag backendInit;
 std::mutex modelMutex;
 llama_model * model = nullptr;
@@ -100,7 +104,10 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
     std::string prompt(promptChars);
     env->ReleaseStringUTFChars(jPrompt, promptChars);
 
+    const auto generationStart = std::chrono::steady_clock::now();
+    DOGTALE_LOGI("generate: entered JNI, prompt_chars=%d max_tokens=%d", (int) prompt.size(), (int) maxTokens);
     std::lock_guard<std::mutex> lock(modelMutex);
+    DOGTALE_LOGI("generate: acquired model lock");
     if (model == nullptr || context == nullptr || sampler == nullptr) {
         return env->NewStringUTF("Model is not loaded.");
     }
@@ -114,6 +121,7 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
                                 tokens.data(), (int32_t) tokens.size(), true, true);
     if (tokenCount < 0) return env->NewStringUTF("Prompt tokenization failed.");
     tokens.resize((size_t) tokenCount);
+    DOGTALE_LOGI("generate: tokenized prompt, tokens=%d", (int) tokenCount);
 
     llama_memory_clear(llama_get_memory(context), true);
     llama_sampler_reset(sampler);
@@ -132,6 +140,7 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
         return env->NewStringUTF("Could not allocate prompt batch.");
     }
 
+    DOGTALE_LOGI("generate: prompt evaluation started, batch_capacity=%d", (int) batchCapacity);
     for (int32_t start = 0; start < tokenCount; start += batchCapacity) {
         const int32_t count = std::min(batchCapacity, tokenCount - start);
         for (int32_t i = 0; i < count; ++i) {
@@ -144,7 +153,11 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
         }
         batch.n_tokens = count;
 
-        if (llama_decode(context, batch) != 0) {
+        const auto decodeStart = std::chrono::steady_clock::now();
+        int decodeResult = llama_decode(context, batch);
+        DOGTALE_LOGI("generate: prompt chunk start=%d count=%d duration_ms=%lld result=%d", (int) start, (int) count,
+                     (long long) std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - decodeStart).count(), decodeResult);
+        if (decodeResult != 0) {
             llama_batch_free(batch);
             return env->NewStringUTF("Prompt evaluation failed while processing a prompt chunk.");
         }
@@ -153,7 +166,9 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
 
     std::string output;
     const int limit = std::max(1, std::min((int) maxTokens, 160));
+    DOGTALE_LOGI("generate: prompt evaluation complete, starting token generation limit=%d", limit);
     for (int i = 0; i < limit; ++i) {
+        const auto tokenStart = std::chrono::steady_clock::now();
         llama_token next = llama_sampler_sample(sampler, context, -1);
         if (llama_vocab_is_eog(vocab, next)) break;
 
@@ -171,8 +186,13 @@ Java_com_dogtale_agent_llm_LlamaNative_generate(JNIEnv *env, jclass, jstring jPr
         llama_sampler_accept(sampler, next);
         llama_token generated = next;
         llama_batch nextBatch = llama_batch_get_one(&generated, 1);
-        if (llama_decode(context, nextBatch) != 0) break;
+        int nextResult = llama_decode(context, nextBatch);
+        DOGTALE_LOGI("generate: token=%d piece_bytes=%d decode_result=%d elapsed_ms=%lld", i + 1, (int) pieceLength, nextResult,
+                     (long long) std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - tokenStart).count());
+        if (nextResult != 0) break;
     }
+    DOGTALE_LOGI("generate: finished tokens_output=%d total_ms=%lld", (int) output.size(),
+                 (long long) std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - generationStart).count());
     return env->NewStringUTF(output.c_str());
 }
 
