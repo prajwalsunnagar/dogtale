@@ -56,6 +56,8 @@ public class MainActivity extends Activity {
     private TextView statusView;
     private TextView modelStatusView;
     private TextView modelOutputView;
+    private EditText assistantQuestionInput;
+    private TextView assistantAnswerView;
     private long modelDownloadId = -1L;
     private static final String MODEL_FILE = "qwen2.5-0.5b-instruct-q4_k_m.gguf";
     private static final String MODEL_URL =
@@ -130,6 +132,29 @@ public class MainActivity extends Activity {
         modelOutputView.setPadding(8, 4, 8, 12);
         modelOutputView.setText("AI test output will appear here.");
         layout.addView(modelOutputView);
+
+        TextView assistantTitle = new TextView(this);
+        assistantTitle.setText("Ask Dogtale (local RAG)");
+        assistantTitle.setTextSize(18);
+        assistantTitle.setPadding(0, 12, 0, 4);
+        layout.addView(assistantTitle);
+
+        assistantQuestionInput = new EditText(this);
+        assistantQuestionInput.setSingleLine(false);
+        assistantQuestionInput.setMinLines(2);
+        assistantQuestionInput.setHint("Ask about your notifications or calls...");
+        layout.addView(assistantQuestionInput);
+
+        Button askAssistantButton = new Button(this);
+        askAssistantButton.setText("ASK DOGTALE");
+        askAssistantButton.setOnClickListener(v -> askDogtale());
+        layout.addView(askAssistantButton);
+
+        assistantAnswerView = new TextView(this);
+        assistantAnswerView.setTextSize(14);
+        assistantAnswerView.setPadding(8, 8, 8, 12);
+        assistantAnswerView.setText("Answers use locally retrieved events and the on-device Qwen model.");
+        layout.addView(assistantAnswerView);
 
         Button notificationButton = new Button(this);
         notificationButton.setText("Enable notification access");
@@ -432,6 +457,30 @@ public class MainActivity extends Activity {
                         ? "Qwen model loaded. Local inference available."
                         : "Qwen model is not loaded.");
                 modelOutputView.setText("AI test result:\n" + output);
+            });
+        });
+    }
+
+    private void askDogtale() {
+        String question = assistantQuestionInput.getText().toString().trim();
+        if (question.isEmpty()) {
+            Toast.makeText(this, "Enter a question first", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        assistantAnswerView.setText("Searching your events and generating a local answer...");
+        searchExecutor.execute(() -> {
+            String answer;
+            try {
+                RagAssistant assistant = new RagAssistant(
+                        getApplicationContext(), LocalDatabase.getInstance(getApplicationContext()));
+                answer = assistant.answer(question);
+            } catch (Throwable error) {
+                answer = "Dogtale could not answer: " + error.getClass().getSimpleName()
+                        + " — " + error.getMessage();
+            }
+            final String result = answer;
+            runOnUiThread(() -> {
+                if (!isFinishing()) assistantAnswerView.setText(result);
             });
         });
     }
