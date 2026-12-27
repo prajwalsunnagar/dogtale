@@ -28,4 +28,12 @@ FetchContent_MakeAvailable(llama_cpp)
 
 add_library(dogtale_llama SHARED llama_jni.cpp)
 target_compile_features(dogtale_llama PRIVATE cxx_std_17)
+
+# Ensure the final JNI shared library has ELF LOAD segments aligned for
+# Android devices using 16 KB memory pages. This remains compatible with 4 KB devices.
+target_link_options(dogtale_llama PRIVATE
+    "-Wl,-z,max-page-size=16384"
+    "-Wl,-z,common-page-size=16384"
+)
+
 target_link_libraries(dogtale_llama PRIVATE llama log)
